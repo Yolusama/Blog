@@ -159,7 +159,7 @@ public class MigrationService(MigrationDbContext context,
 
         var downloadFileName = $"{name}-{DateTime.Now:yyyyMMddHHmmss}-{nameof(Migration)}.sql";
         // 实际落盘的临时文件用 GUID 命名，避免迁移名中的空格/特殊字符污染命令行参数与文件系统
-        var scriptTempPath = Path.Combine(MigrationWorkingFolder, $"{Guid.NewGuid():N}.sql");
+        var scriptTempPath = Path.Combine(MigrationWorkingFolder, downloadFileName);
         try
         {
             await dispatcher.DispatchProcessAsync(DotnetCommand, MigrationWorkingFolder, false,
@@ -180,7 +180,7 @@ public class MigrationService(MigrationDbContext context,
     public async Task<(string,byte[])> GenerateMigrationScript()
     {
         var downloadFileName = $"{nameof(Migration)}-{DateTime.Now:yyyyMMddHHmmss}.sql";
-        var scriptTempPath = Path.Combine(MigrationWorkingFolder, $"{Guid.NewGuid():N}.sql");
+        var scriptTempPath = Path.Combine(MigrationWorkingFolder, downloadFileName);
         try
         {
             await dispatcher.DispatchProcessAsync(DotnetCommand, MigrationWorkingFolder, false,

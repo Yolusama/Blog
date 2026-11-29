@@ -33,6 +33,10 @@ public class Notification : AggregateRoot<long>
     /// </summary>
     public int Type { get; set; }
     /// <summary>
+    /// 消息源id
+    /// </summary>
+    public string? SourceId { get; set; }
+    /// <summary>
     /// 创建时间
     /// </summary>
     public DateTime? CreateTime { get; set; }

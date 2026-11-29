@@ -23,7 +23,7 @@ public class ArticleController(IArticleService articleService,
     
     [HttpGet]
     [Authorize]
-    public async Task<BasePageQueryResult<UserArticleVO>> GetRecentArticles([FromQuery] ArticleQuery query)
+    public async Task<BasePageQueryResult<RecentArticleVO>> GetRecentArticles([FromQuery]BasePageQuery query)
     {
         return await articleService.GetRecentArticles(query);
     }
@@ -35,7 +35,7 @@ public class ArticleController(IArticleService articleService,
         return await articleService.GetArticleContent(articleId);
     }
 
-    [HttpGet("~/api/Article/detail/{articleId}")]
+    [HttpGet("{articleId}")]
     [Authorize]
     public async Task<ArticleDetailVO> GetArticleDetail([FromRoute]string articleId)
     {
@@ -68,6 +68,7 @@ public class ArticleController(IArticleService articleService,
     
     [HttpPatch("{articleId}")]
     [UnitOfWork]
+    [Authorize]
     public async Task ViewArticle([FromRoute]string articleId)
     {
         var user = GetCurrentUser();
@@ -76,6 +77,7 @@ public class ArticleController(IArticleService articleService,
     
     [HttpDelete("{articleId}")]
     [UnitOfWork]
+    [Authorize]
     public async Task RemoveArticle([FromRoute]string articleId,[FromQuery]bool trueDelete = false)
     {
         await articleService.RemoveArticle(articleId,trueDelete);
@@ -83,14 +85,17 @@ public class ArticleController(IArticleService articleService,
     
     [HttpPut("{articleId}")]
     [UnitOfWork]
-    public async Task LikeOrDislikeArticle([FromRoute]string articleId,[FromQuery]LikeOrDislikeEnum type)
+    [Authorize]
+    public async Task LikeOrDislikeArticle([FromRoute]string articleId,[FromQuery]LikeOrDislikeEnum type,
+        [FromQuery]bool toCancel)
     {
         var user = GetCurrentUser();
-        await articleService.LikeOrDislikeArticle(articleId, user.UserId, type);
+        await articleService.LikeOrDislikeArticle(articleId, user.UserId, type,toCancel);
     }
     
     [HttpPost]
     [UnitOfWork]
+    [Authorize]
     public async Task<long> WriteComment([FromBody] ArticleCommentDTO commentDto)
     {
         return await articleCommentService.WriteComment(commentDto);
@@ -98,6 +103,7 @@ public class ArticleController(IArticleService articleService,
     
     [HttpPut("{commentId}")]
     [UnitOfWork]
+    [Authorize]
     public async Task LikeOrDislikeComment([FromRoute] long commentId,[FromQuery] LikeOrDislikeEnum type)
     {
         await articleCommentService.LikeOrDislikeComment(commentId, type);
@@ -105,6 +111,7 @@ public class ArticleController(IArticleService articleService,
     
     [HttpPut("{articleId}")]
     [UnitOfWork]
+    [Authorize]
     public async Task CollectArticle([FromRoute]string articleId,[FromQuery]bool toCollect)
     {
         var user = GetCurrentUser();
@@ -113,12 +120,15 @@ public class ArticleController(IArticleService articleService,
     
     [HttpPost("{articleId}")]
     [UnitOfWork]
+    [Authorize]
     public async Task<string> PublishArticle([FromRoute]string articleId)
     {
        return await articleService.PublishArticle(articleId);
     }
 
     [HttpPatch("{articleId}")]
+    [Authorize]
+    [UnitOfWork]
     public async Task RecoverArticle([FromRoute] string articleId)
     {
         await articleService.RecoverArticle(articleId);
@@ -131,5 +141,10 @@ public class ArticleController(IArticleService articleService,
         return await articleSourceService.UploadArticleCover(file, articleId);
     }
 
+    [HttpGet]
+    public async Task<BasePageQueryResult<ArticleSearchVO>> SearchArticles([FromQuery]ArticleQuery query)
+    {
+        return await articleService.SearchArticles(query);
+    }
     
 }

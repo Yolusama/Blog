@@ -12,14 +12,15 @@ public interface IArticleService
 {
     public Task<ArticleSaveVO> SaveArticle(ArticleSaveModel article);
     public Task<BasePageQueryResult<UserArticleVO>> GetUserArticles(UserArticleQuery query);
-    public Task<BasePageQueryResult<UserArticleVO>> GetRecentArticles(ArticleQuery query);
+    public Task<BasePageQueryResult<ArticleSearchVO>> SearchArticles(ArticleQuery query);
+    public Task<BasePageQueryResult<RecentArticleVO>> GetRecentArticles(BasePageQuery query);
     public Task<ArticleSaveModel> GetArticleContent(string articleId);
     public Task<ArticleDetailVO> GetArticleDetail(string articleId,int userId);
     public Task<ArticleRankingVO> GetArticleRanking();
     public Task RecoverArticle(string articleId);
     public Task RemoveArticle(string articleId,bool trueDelete = false);
     public Task ViewArticle(string articleId,int userId);
-    public Task LikeOrDislikeArticle(string articleId,int userId,LikeOrDislikeEnum type);
+    public Task LikeOrDislikeArticle(string articleId,int userId,LikeOrDislikeEnum type,bool toCancel);
     public Task<string> PublishArticle(string articleId);
     public Task CollectArticle(string articleId,int userId,bool toCollect);
 }

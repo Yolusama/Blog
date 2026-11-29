@@ -386,6 +386,10 @@ namespace Blog.EFCoreMigration.Migrations
                         .HasColumnType("int")
                         .HasComment("发送方Id");
 
+                    b.Property<string>("SourceId")
+                        .HasColumnType("longtext")
+                        .HasComment("消息源Id");
+
                     b.Property<int>("Type")
                         .HasColumnType("int")
                         .HasComment("通知消息类性：1.评论回复@，2.收到点赞/点踩，3.用户消息传输，4.文章被收藏");

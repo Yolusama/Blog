@@ -473,10 +473,59 @@ public partial class SysDbContext
                 .HasComment("发送方Id");
             configurer.Property(n => n.ReceiverId)
                 .HasComment("接收方Id");
+            configurer.Property(n => n.SourceId)
+                .HasComment("消息源Id");
 
             configurer.HasIndex(n => n.SenderId).HasDatabaseName("Index_Notification_SenderId");
             configurer.HasIndex(n => n.ReceiverId).HasDatabaseName("Index_Notification_ReceiverId");
             configurer.HasIndex(n=>n.Type).HasDatabaseName("Index_Notification_Type");
+        });
+        #endregion
+
+        #region MQ Action执行审计日志
+        builder.Entity<MQActionAuditLog>(configurer =>
+        {
+            configurer.ToTable(nameof(MQActionAuditLog), t => t.HasComment("MQAction审计日志"));
+
+            configurer.HasKey(ml => ml.Id);
+
+            configurer.Property(ml => ml.Id)
+                .HasColumnType("bigint")
+                .HasComment("MQ执行日志Id")
+                .UseMySqlIdentityColumn();
+            configurer.Property(ml => ml.Action)
+                .HasMaxLength(50)
+                .HasComment("MQ执行的Action");
+            configurer.Property(ml => ml.QueueName)
+                .HasMaxLength(50)
+                .HasComment("队列名");
+            configurer.Property(ml => ml.Exchange)
+                .HasMaxLength(50)
+                .HasComment("交换机");
+            configurer.Property(ml => ml.ParametersJson)
+                .HasColumnType("json")
+                .HasComment("参数Json");
+            configurer.Property(ml => ml.Exception)
+                .HasColumnType("longtext")
+                .HasComment("执行最终产生的异常");
+            configurer.Property(ml => ml.ProduceTime)
+                .HasColumnType("datetime")
+                .HasComment("消息生产发布时间");
+            configurer.Property(ml => ml.ConsumeTime)
+                .HasColumnType("datetime")
+                .HasComment("消息最终消费的时间");
+            configurer.Property(ml => ml.RetryCount)
+                .HasColumnType("int")
+                .HasComment("手工重试的次数");
+            configurer.Property(ml => ml.FinalExecuteTime)
+                .HasComment("最终执行耗时：ms");
+            configurer.Property(ml => ml.RemoteIPAddr)
+                .HasMaxLength(100)
+                .HasComment("远程IP地址");
+            
+            configurer.HasIndex(ml=>ml.Action).HasDatabaseName("Index_MQAction_Action");
+            configurer.HasIndex(ml=>new {ml.Exchange,ml.QueueName})
+                .HasDatabaseName("Index_MQAction_Exchange_QueueName");
         });
         #endregion
     }

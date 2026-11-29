@@ -30,7 +30,6 @@ public class ArticleService(ILogger<ArticleService> logger,
     IRepository<ArticleSource,long> articleSourceRepository,
     IRepository<ArticleOptions,long> articleOptionsRepository,
     IRepository<ArticleComment,long> articleCommentRepository,
-    IRepository<ArticleCommentOptions,long> articleCommentOptionsRepository,
     IRepository<User,int> userRepository) : IArticleService
 {
     public async Task<ArticleSaveVO> SaveArticle(ArticleSaveModel model)
@@ -136,7 +135,6 @@ public class ArticleService(ILogger<ArticleService> logger,
                 CollectCount = x.Article.CollectCount,
                 CreateTime = x.Article.CreateTime,
                 CommentCount = (int?)x.Comment.ArticleCount ?? 0,
-                CreationDeclaration = x.Article.CreationDeclaration,
                 Cover = x.Article.Cover,
                 SaveWhenInit = x.Article.SavedWhenInit
             });
@@ -145,7 +143,56 @@ public class ArticleService(ILogger<ArticleService> logger,
         return articles.ToPagedResult(query.Page, query.PageSize, total);
     }
 
-    public async Task<BasePageQueryResult<UserArticleVO>> GetRecentArticles(ArticleQuery query)
+    public async Task<BasePageQueryResult<ArticleSearchVO>> SearchArticles(ArticleQuery query)
+    {
+        var articleCommentQuery = articleCommentRepository.NoTracking
+            .GroupBy(ac => ac.ArticleId)
+            .Select(g => new { ArticleId = g.Key, ArticleCount = g.Count() });
+        var articles = await articleRepository.NoTracking.Where(a => !a.IsDeleted && !a.IsDraft
+                && a.PublishStatus == ArticlePublishStatus.Published.IntValue())
+            .Join(userRepository.NoTracking.Where(e => e.Status == UserStatus.Normal.IntValue()),
+                a => a.AuthorId, u => u.Id, (a, u) => new { Article = a, User = u })
+            .GroupJoin(articleCommentQuery,e=>e.Article.Id,ac=>ac.ArticleId,(e,ac)=>
+                new{e.Article,e.User,Comments = ac})
+            .SelectMany(e=>e.Comments.DefaultIfEmpty(),(e,ac)=>new
+            {
+                e.Article,e.User,Comment=ac
+            })
+            .GroupJoin(articleOptionsRepository.NoTracking,e=>e.Article.Id,ao=>ao.ArticleId,(e,ao)=>new
+            {
+                e.Article,e.User,e.Comment,ArticleOptions=ao
+            })
+            .SelectMany(e=>e.ArticleOptions.DefaultIfEmpty(),(e,ao)=>new
+            {
+                e.Article,e.User,e.Comment,ArticleOptions=ao
+            })
+            .Count(out var total)
+            .OrderByDescending(x => x.Article.ViewCount)
+            .ThenBy(x=>x.Article.LikeCount)
+            .Page(query.Page, query.PageSize)
+            .Select(x => new ArticleSearchVO
+            {
+                ArticleId = x.Article.Id,
+                ArticleTitle = x.Article.Title,
+                ArticleAbstract = x.Article.Abstract,
+                AuthorId = x.Article.AuthorId,
+                AuthorName = x.User.Nickname,
+                AuthorAvatar = x.User.Avatar,
+                DislikeCount = x.Article.DislikeCount,
+                LikeCount = x.Article.LikeCount,
+                ViewCount = x.Article.ViewCount,
+                CollectCount = x.Article.CollectCount,
+                ArticleCover = x.Article.Cover,
+                PublishTime = x.Article.PublishTime,
+                CommentCount = (int?)x.Comment.ArticleCount ?? 0,
+                Liked = x.ArticleOptions.Liked,
+                Disliked = x.ArticleOptions.DisLiked,
+                Collected = x.ArticleOptions.HasCollected
+            }).ToListAsync();
+        return articles.ToPagedResult(query.Page, query.PageSize, total);
+    }
+
+    public async Task<BasePageQueryResult<RecentArticleVO>> GetRecentArticles(BasePageQuery query)
     {
         var articleCommentQuery = articleCommentRepository.NoTracking
             .GroupBy(ac => ac.ArticleId)
@@ -157,13 +204,18 @@ public class ArticleService(ILogger<ArticleService> logger,
             .GroupJoin(articleCommentQuery,e=>e.Article.Id,ac=>ac.ArticleId,(e,ac)=>
                 new{e.Article,e.User,Comments = ac})
             .SelectMany(e=>e.Comments.DefaultIfEmpty(),(e,ac)=>new{e.Article,e.User,Comment=ac})
-            .WhereIf(!string.IsNullOrEmpty(query.Search), x =>
-                x.Article.Title.Contains(query.Search) || x.Article.Abstract.Contains(query.Search)
-                                                       || x.User.Nickname.Contains(query.Search))
+            .GroupJoin(articleOptionsRepository.NoTracking,e=>e.Article.Id,ao=>ao.ArticleId,(e,ao)=>new
+            {
+                e.Article,e.User,e.Comment,ArticleOptions=ao
+            })
+            .SelectMany(e=>e.ArticleOptions.DefaultIfEmpty(),(e,ao)=>new
+            {
+                e.Article,e.User,e.Comment,ArticleOptions = ao
+            })
             .Count(out var total)
             .OrderByDescending(x => x.Article.PublishTime)
             .Page(query.Page, query.PageSize)
-            .Select(x => new UserArticleVO
+            .Select(x => new RecentArticleVO
             {
                 ArticleId = x.Article.Id,
                 Title = x.Article.Title,
@@ -178,9 +230,11 @@ public class ArticleService(ILogger<ArticleService> logger,
                 ViewCount = x.Article.ViewCount,
                 CollectCount = x.Article.CollectCount,
                 CreateTime = x.Article.CreateTime,
-                CreationDeclaration = x.Article.CreationDeclaration,
                 Cover = x.Article.Cover,
-                CommentCount = (int?)x.Comment.ArticleCount ?? 0
+                CommentCount = (int?)x.Comment.ArticleCount ?? 0,
+                Liked = x.ArticleOptions.Liked,
+                Disliked = x.ArticleOptions.DisLiked,
+                Collected = x.ArticleOptions.HasCollected
             }).ToListAsync();
         return articles.ToPagedResult(query.Page, query.PageSize, total);
     }
@@ -360,7 +414,7 @@ public class ArticleService(ILogger<ArticleService> logger,
         }
     }
 
-    public async Task LikeOrDislikeArticle(string articleId, int userId, LikeOrDislikeEnum type)
+    public async Task LikeOrDislikeArticle(string articleId, int userId, LikeOrDislikeEnum type,bool toCancel)
     {
         var articleOptions = await articleOptionsRepository.All
             .FirstOrDefaultAsync(a => a.ArticleId == articleId && a.UserId == userId);
@@ -372,14 +426,30 @@ public class ArticleService(ILogger<ArticleService> logger,
         switch (type)
         {
             case LikeOrDislikeEnum.Like:
-                article.Like();
-                articleOptions.DisLiked = false;
-                articleOptions.Liked = true;
+                if (!toCancel)
+                {
+                    article.Like();
+                    articleOptions.DisLiked = false;
+                    articleOptions.Liked = true;
+                }
+                else
+                {
+                    articleOptions.Liked = false;
+                    article.CancelLike();
+                }
                 break;
             case LikeOrDislikeEnum.Dislike:
-                article.Dislike();
-                articleOptions.Liked = false;
-                articleOptions.DisLiked = true;
+                if (!toCancel)
+                {
+                    article.Dislike();
+                    articleOptions.Liked = false;
+                    articleOptions.DisLiked = true;
+                }
+                else
+                {
+                    article.CancelLike();
+                    articleOptions.DisLiked = false;
+                }
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(type), type, null);

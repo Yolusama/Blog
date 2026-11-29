@@ -100,6 +100,18 @@ public class Article : AggregateRoot<string>
             DislikeCount--;
     }
 
+    public void CancelLike()
+    {
+        if (LikeCount > 0)
+            LikeCount--;
+    }
+
+    public void CancelDislike()
+    {
+        if (DislikeCount > 0)
+            DislikeCount--;
+    }
+
     public void Dislike()
     {
         DislikeCount++;
