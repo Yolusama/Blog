@@ -3,45 +3,64 @@
         <div ref="scrollRef" class="article-scroll" @scroll.passive="handleScroll">
             <ul v-if="articles.data.length" class="article-list">
                 <li v-for="article in articles.data" :key="article.articleId" class="article-item" tabindex="0"
-                    :class="{ 'has-actions': withUserCreation }" @click="handleArticleClick(article)"
+                    :class="{ 'has-actions': withUserCreation, 'has-cover': Boolean(article.cover) }"
+                    @click="handleArticleClick(article)"
                     @keydown.enter="handleItemKeydown($event, article)">
+                    <div class="article-author article-author-top">
+                        <el-image :src="getSource(article.authorAvatar, 'Images')" class="author-avatar"></el-image>
+                        <span class="author-name">{{ article.authorName || '匿名用户' }}</span>
+                    </div>
                     <h2 class="article-title">{{ article.title || '未命名文章' }}</h2>
 
                     <div v-if="article.cover || article.abstract" class="article-summary">
-                        <el-image v-if="article.cover" :src="resolveCover(article)" fit="cover"
-                            class="article-cover" alt="文章封面" />
+                        <el-image v-if="article.cover" :src="resolveCover(article)" fit="fill"
+                           class="article-cover" alt="文章封面" />
                         <p v-if="article.abstract" class="article-abstract">{{ article.abstract }}</p>
                     </div>
 
                     <div class="article-meta">
-                        <div class="article-author">
-                            <el-image :src="getSource(article.authorAvatar, 'Images')" class="author-avatar"></el-image>
-                            <span class="author-name">{{ article.authorName || '匿名用户' }}</span>
-                        </div>
                         <span v-if="article.createTime" class="meta-item meta-time"
                             :title="`发布于 ${formatTime(article.createTime)}`">{{ formatTime(article.createTime) }}</span>
                         <div v-if="!article.isDraft" class="article-stats">
                             <span class="meta-item" title="阅读">
-                                <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M12 5.5c-4.6 0-8.5 4-8.5 6.5s3.9 6.5 8.5 6.5 8.5-4 8.5-6.5-3.9-6.5-8.5-6.5z" />
-                                    <circle cx="12" cy="12" r="2.8" />
-                                </svg>
+                                <el-icon class="meta-icon">
+                                    <View />
+                                </el-icon>
                                 {{ formatCount(article.viewCount) }}
                             </span>
-                            <span class="meta-item" title="点赞">
-                                <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M7 10.5V19H4.6a1.6 1.6 0 0 1-1.6-1.6v-5.3A1.6 1.6 0 0 1 4.6 10.5H7z" />
-                                    <path
-                                        d="M7 10.5l4.1-6.2a1.2 1.2 0 0 1 2.1.3l.6 1.9a3 3 0 0 1-.2 2.4l-.9 1.6h6a2 2 0 0 1 2 2.3l-1 5a2 2 0 0 1-2 1.7H7" />
-                                </svg>
+                            <button type="button" class="meta-item meta-action" :class="{ 'is-active': article.liked }"
+                                :title="article.liked ? '取消点赞' : '点赞'" :aria-pressed="Boolean(article.liked)"
+                                @click.stop="toggleArticleLike(article)">
+                                <el-icon class="meta-icon">
+                                    <ThumbUpIcon />
+                                </el-icon>
                                 {{ formatCount(article.likeCount) }}
+                            </button>
+                            <button v-if="article.dislikeCount != null" type="button"
+                                class="meta-item meta-action" :class="{ 'is-active': article.disliked }"
+                                :title="article.disliked ? '取消点踩' : '点踩'" :aria-pressed="Boolean(article.disliked)"
+                                @click.stop="toggleArticleDislike(article)">
+                                <el-icon class="meta-icon">
+                                    <ThumbDownIcon />
+                                </el-icon>
+                                {{ formatCount(article.dislikeCount) }}
+                            </button>
+                            <span v-if="article.commentCount != null" class="meta-item" title="评论">
+                                <el-icon class="meta-icon">
+                                    <ChatDotRound />
+                                </el-icon>
+                                {{ formatCount(article.commentCount) }}
                             </span>
-                            <span class="meta-item" title="收藏">
-                                <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M6.8 3.8h10.4a1 1 0 0 1 1 1v15.4l-6.2-3.9-6.2 3.9V4.8a1 1 0 0 1 1-1z" />
-                                </svg>
+                            <button type="button" class="meta-item meta-action"
+                                :class="{ 'is-active': article.collected }"
+                                :title="article.collected ? '取消收藏' : '收藏'"
+                                :aria-pressed="Boolean(article.collected)" @click.stop="toggleArticleCollect(article)">
+                                <el-icon class="meta-icon">
+                                    <StarFilled v-if="article.collected" />
+                                    <Star v-else />
+                                </el-icon>
                                 {{ formatCount(article.collectCount) }}
-                            </span>
+                            </button>
                         </div>
                     </div>
                     <el-button v-if="withUserCreation" class="delete-button" link type="danger" circle
@@ -83,7 +102,14 @@
 </template>
 
 <script setup lang="ts">
-import { Close, Loading } from '@element-plus/icons-vue';
+import { ChatDotRound, Close, Loading, Star, StarFilled, View } from '@element-plus/icons-vue';
+import ThumbUpIcon from './icons/ThumbUpIcon.vue';
+import ThumbDownIcon from './icons/ThumbDownIcon.vue';
+import {
+    toggleArticleCollect,
+    toggleArticleDislike,
+    toggleArticleLike,
+} from '../modules/ArticleInteraction.ts';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { ArticleListItem, UserArticleQuery } from '../api/article.ts';
 import { getSource, type Pagination } from '../modules/Request.ts';
@@ -320,19 +346,28 @@ defineExpose({ scrollToTop });
     color: #55575c;
 }
 
+.article-author-top {
+    margin-bottom: 16px;
+}
+
 .article-summary {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
+    display: block;
+}
+
+.article-item.has-cover {
+    padding-right: 212px;
 }
 
 .article-cover {
-    flex: none;
-    width: 72px;
-    height: 72px;
-    border-radius: 6px;
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    width: 192px;
+    height: 126px;
+    border-radius: 12px;
     overflow: hidden;
     background: #f2f3f5;
+    transform: translateY(-50%);
 }
 
 .author-avatar {
@@ -430,14 +465,27 @@ defineExpose({ scrollToTop });
     gap: 6px;
 }
 
+.meta-action {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    line-height: inherit;
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.meta-action:hover {
+    color: #fc5531;
+}
+
+.meta-action.is-active {
+    color: #fc5531;
+}
+
 .meta-icon {
-    width: 16px;
-    height: 16px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    font-size: 16px;
 }
 
 .article-empty {
@@ -497,5 +545,22 @@ defineExpose({ scrollToTop });
     display: flex;
     justify-content: center;
     padding-top: 16px;
+}
+
+@media (max-width: 640px) {
+    .article-item {
+        padding: 16px 4px;
+    }
+
+    .article-item.has-cover {
+        padding-right: 116px;
+    }
+
+    .article-cover {
+        right: 4px;
+        width: 104px;
+        height: 80px;
+        border-radius: 8px;
+    }
 }
 </style>

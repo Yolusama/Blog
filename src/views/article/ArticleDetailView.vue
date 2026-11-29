@@ -1,15 +1,7 @@
 <template>
     <div class="article-detail-page">
         <header class="detail-header">
-            <a class="brand" href="/index" aria-label="返回首页" @click.prevent="goHome">
-                <img class="brand-logo" src="/blog.jpg" alt="博客 Logo" />
-            </a>
-            <el-button class="back-button" text circle aria-label="返回" @click="goBack">
-                <svg class="back-icon" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M15 5l-7 7 7 7" />
-                </svg>
-            </el-button>
-            <span class="header-title">文章详情</span>
+            <app-header />
         </header>
 
         <main class="detail-main">
@@ -23,10 +15,9 @@
                         <span>{{ formatDateTime(detail.publishTime || detail.createTime) }}</span>
                         <span class="meta-dot">·</span>
                         <span class="meta-views" title="阅读数">
-                            <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M12 5.5c-4.6 0-8.5 4-8.5 6.5s3.9 6.5 8.5 6.5 8.5-4 8.5-6.5-3.9-6.5-8.5-6.5z" />
-                                <circle cx="12" cy="12" r="2.8" />
-                            </svg>
+                            <el-icon class="meta-icon">
+                                <View />
+                            </el-icon>
                             {{ formatCount(detail.viewCount) }} 阅读
                         </span>
                         <span v-if="declarationLabel" class="meta-declaration">{{ declarationLabel }}</span>
@@ -61,12 +52,9 @@
                         <template #reference>
                             <button class="rail-button" type="button" :class="{ 'is-muted': !toc.length }"
                                 title="目录" aria-label="目录">
-                                <svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M8 7h12M8 12h12M8 17h12" />
-                                    <circle cx="4.2" cy="7" r="0.9" />
-                                    <circle cx="4.2" cy="12" r="0.9" />
-                                    <circle cx="4.2" cy="17" r="0.9" />
-                                </svg>
+                                <el-icon class="rail-icon">
+                                    <List />
+                                </el-icon>
                                 <span class="rail-label">目录</span>
                             </button>
                         </template>
@@ -84,54 +72,47 @@
 
                     <button class="rail-button" type="button" :class="{ 'is-active': detail.liked }"
                         :title="detail.liked ? '已点赞' : '点赞'" aria-label="点赞" @click="likeArticle">
-                        <svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M7 10.5V19H4.6a1.6 1.6 0 0 1-1.6-1.6v-5.3A1.6 1.6 0 0 1 4.6 10.5H7z" />
-                            <path
-                                d="M7 10.5l4.1-6.2a1.2 1.2 0 0 1 2.1.3l.6 1.9a3 3 0 0 1-.2 2.4l-.9 1.6h6a2 2 0 0 1 2 2.3l-1 5a2 2 0 0 1-2 1.7H7" />
-                        </svg>
+                        <el-icon class="rail-icon">
+                            <ThumbUpIcon />
+                        </el-icon>
                         <span class="rail-count">{{ formatCount(detail.likeCount) }}</span>
                     </button>
 
                     <button class="rail-button rail-dislike" type="button" :class="{ 'is-active': detail.disliked }"
                         :title="detail.disliked ? '已点踩' : '点踩'" aria-label="点踩" @click="dislikeArticle">
-                        <svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M7 10.5V19H4.6a1.6 1.6 0 0 1-1.6-1.6v-5.3A1.6 1.6 0 0 1 4.6 10.5H7z" />
-                            <path
-                                d="M7 10.5l4.1-6.2a1.2 1.2 0 0 1 2.1.3l.6 1.9a3 3 0 0 1-.2 2.4l-.9 1.6h6a2 2 0 0 1 2 2.3l-1 5a2 2 0 0 1-2 1.7H7" />
-                        </svg>
+                        <el-icon class="rail-icon">
+                            <ThumbDownIcon />
+                        </el-icon>
                         <span class="rail-count">{{ formatCount(detail.dislikeCount) }}</span>
                     </button>
 
                     <div class="rail-button is-static" role="status" title="阅读数" aria-label="阅读数">
-                        <svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M12 5.5c-4.6 0-8.5 4-8.5 6.5s3.9 6.5 8.5 6.5 8.5-4 8.5-6.5-3.9-6.5-8.5-6.5z" />
-                            <circle cx="12" cy="12" r="2.8" />
-                        </svg>
+                        <el-icon class="rail-icon">
+                            <View />
+                        </el-icon>
                         <span class="rail-count">{{ formatCount(detail.viewCount) }}</span>
                     </div>
 
                     <button class="rail-button" type="button" title="评论" aria-label="评论" @click="openComments">
-                        <svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path
-                                d="M20.5 12c0 3.6-3.8 6.5-8.5 6.5-1 0-2-.1-2.9-.4L4 20l1.1-3.2C3.9 15.6 3.5 13.9 3.5 12 3.5 8.4 7.3 5.5 12 5.5s8.5 2.9 8.5 6.5z" />
-                            <path d="M8.5 11.8h.01M12 11.8h.01M15.5 11.8h.01" />
-                        </svg>
+                        <el-icon class="rail-icon">
+                            <ChatDotRound />
+                        </el-icon>
                         <span class="rail-count">{{ formatCount(detail.commentCount) }}</span>
                     </button>
 
                     <button class="rail-button" type="button" :class="{ 'is-active': detail.collected }"
                         :title="detail.collected ? '取消收藏' : '收藏'" aria-label="收藏" @click="toggleCollect">
-                        <svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M6.8 3.8h10.4a1 1 0 0 1 1 1v15.4l-6.2-3.9-6.2 3.9V4.8a1 1 0 0 1 1-1z" />
-                        </svg>
+                        <el-icon class="rail-icon">
+                            <StarFilled v-if="detail.collected" />
+                            <Star v-else />
+                        </el-icon>
                         <span class="rail-count">{{ formatCount(detail.collectCount) }}</span>
                     </button>
 
                     <button class="rail-button" type="button" title="分享" aria-label="分享" @click="shareArticle">
-                        <svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M14.5 5.5 21 12l-6.5 6.5" />
-                            <path d="M21 12h-9.5A7.5 7.5 0 0 0 4 19.5v-1A7.5 7.5 0 0 1 11.5 11H21" />
-                        </svg>
+                        <el-icon class="rail-icon">
+                            <Share />
+                        </el-icon>
                         <span class="rail-label">分享</span>
                     </button>
                 </aside>
@@ -139,7 +120,7 @@
 
             <div v-else-if="loadFailed" class="detail-error">
                 <el-empty description="文章不存在或已被删除">
-                    <el-button class="home-button" round @click="goHome">返回首页</el-button>
+                    <el-button class="home-button" round @click="closePage">关闭</el-button>
                 </el-empty>
             </div>
         </main>
@@ -148,9 +129,13 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { ElMessage, ElNotification } from 'element-plus';
+import { ChatDotRound, List, Share, Star, StarFilled, View } from '@element-plus/icons-vue';
+import ThumbUpIcon from '../../components/icons/ThumbUpIcon.vue';
+import ThumbDownIcon from '../../components/icons/ThumbDownIcon.vue';
 import '../../components/tiptap/tiptap-content.css';
+import AppHeader from '../../components/AppHeader.vue';
 import {
     CollectArticle,
     GetArticleDetail,
@@ -170,7 +155,6 @@ interface TocItem {
 }
 
 const route = useRoute();
-const router = useRouter();
 // 详情页路径形如 /article/detail/:id，进入页面先解析出文章编号
 const articleId = computed(() => String(route.params.id ?? '').trim());
 
@@ -201,18 +185,14 @@ watch(articleId, () => {
 
 onMounted(() => {
     originalTitle = document.title;
-    window.addEventListener('keydown', handleKeydown);
 });
 
 onBeforeUnmount(() => {
-    window.removeEventListener('keydown', handleKeydown);
     document.title = originalTitle;
 });
 
-function handleKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-        goBack();
-    }
+function closePage(){
+    window.close();
 }
 
 function showRequestError(error: unknown) {
@@ -274,19 +254,25 @@ async function likeArticle() {
     if (!current || likePending.value) {
         return;
     }
+    const toCancel = current.liked;
     likePending.value = true;
     try {
-        const res = await LikeOrDislikeArticle(current.articleId, LikeOrDislike.Like);
+        const res = await LikeOrDislikeArticle(current.articleId, LikeOrDislike.Like, toCancel);
         if (!res.success) {
             ElMessage.error(res.message);
             return;
         }
-        if (current.disliked) {
-            current.disliked = false;
-            current.dislikeCount = Math.max(0, current.dislikeCount - 1);
+        if (toCancel) {
+            current.liked = false;
+            current.likeCount = Math.max(0, current.likeCount - 1);
+        } else {
+            if (current.disliked) {
+                current.disliked = false;
+                current.dislikeCount = Math.max(0, current.dislikeCount - 1);
+            }
+            current.liked = true;
+            current.likeCount += 1;
         }
-        current.liked = true;
-        current.likeCount += 1;
     } catch (error) {
         showRequestError(error);
     } finally {
@@ -299,19 +285,25 @@ async function dislikeArticle() {
     if (!current || likePending.value) {
         return;
     }
+    const toCancel = current.disliked;
     likePending.value = true;
     try {
-        const res = await LikeOrDislikeArticle(current.articleId, LikeOrDislike.Dislike);
+        const res = await LikeOrDislikeArticle(current.articleId, LikeOrDislike.Dislike, toCancel);
         if (!res.success) {
             ElMessage.error(res.message);
             return;
         }
-        if (current.liked) {
-            current.liked = false;
-            current.likeCount = Math.max(0, current.likeCount - 1);
+        if (toCancel) {
+            current.disliked = false;
+            current.dislikeCount = Math.max(0, current.dislikeCount - 1);
+        } else {
+            if (current.liked) {
+                current.liked = false;
+                current.likeCount = Math.max(0, current.likeCount - 1);
+            }
+            current.disliked = true;
+            current.dislikeCount += 1;
         }
-        current.disliked = true;
-        current.dislikeCount += 1;
     } catch (error) {
         showRequestError(error);
     } finally {
@@ -389,17 +381,6 @@ function formatDateTime(value?: string | Date) {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function goHome() {
-    router.push('/index');
-}
-
-function goBack() {
-    if (window.history.length > 1) {
-        router.back();
-        return;
-    }
-    router.push('/index');
-}
 </script>
 
 <style scoped>
@@ -413,40 +394,9 @@ function goBack() {
 }
 
 .detail-header {
-    display: flex;
-    align-items: center;
-    gap: 6px;
     max-width: 1120px;
     margin: 0 auto;
     padding: 16px 32px 0;
-}
-
-.brand-logo {
-    display: block;
-    width: 38px;
-    height: 38px;
-    border-radius: 9px;
-}
-
-.back-button {
-    margin-left: 4px;
-    color: #6b675c;
-}
-
-.back-icon {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.header-title {
-    font-size: 14px;
-    color: #8d8778;
-    letter-spacing: 0.4px;
 }
 
 .detail-main {
@@ -504,13 +454,7 @@ function goBack() {
 }
 
 .meta-icon {
-    width: 16px;
-    height: 16px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    font-size: 16px;
 }
 
 .meta-declaration {
@@ -586,8 +530,8 @@ function goBack() {
 
 .summary-cover {
     flex: none;
-    width: 104px;
-    height: 78px;
+    width: 136px;
+    height: 102px;
     border-radius: 8px;
     overflow: hidden;
     background: #f2ece0;
@@ -716,17 +660,7 @@ function goBack() {
 }
 
 .rail-icon {
-    width: 21px;
-    height: 21px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.rail-dislike .rail-icon {
-    transform: rotate(180deg);
+    font-size: 21px;
 }
 
 .rail-count,
@@ -839,7 +773,7 @@ function goBack() {
 
     .summary-cover {
         width: 100%;
-        height: 160px;
+        height: 208px;
     }
 
     .detail-rail {

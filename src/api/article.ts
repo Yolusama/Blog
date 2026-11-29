@@ -47,7 +47,12 @@ export interface ArticleListItem {
   publishedStatus: ArticleStatus;
   viewCount: number;
   likeCount: number;
+  dislikeCount?: number;
+  commentCount?: number;
   collectCount: number;
+  liked?: boolean;
+  disliked?: boolean;
+  collected?: boolean;
   saveWhenInit:boolean;
   creationDeclaration?:string;
   cover?:string;
@@ -61,6 +66,25 @@ export interface UserArticleQuery extends BasePageQuery
    startDate?:string,
    endDate?:string,
    isDeleted?:boolean,
+}
+
+export interface ArticleSearchItem {
+  articleId: string;
+  articleTitle: string;
+  articleAbstract?: string;
+  articleCover?: string;
+  authorId: number;
+  authorName: string;
+  authorAvatar: string;
+  viewCount: number;
+  likeCount: number;
+  dislikeCount: number;
+  commentCount: number;
+  collectCount: number;
+  publishTime?: string | null;
+  liked?: boolean;
+  disliked?: boolean;
+  collected?: boolean;
 }
 
 export interface ArticleDetail {
@@ -101,16 +125,16 @@ export function GetArticleContent(articleId:string){
 }
 
 export function GetArticleDetail(articleId:string){
-    return request.get(`/api/Article/detail/${articleId}`);
+    return request.get(`/api/Article/GetArticleDetail/${articleId}`);
 }
 
 export function ViewArticle(articleId:string){
     return request.patch(`/api/Article/ViewArticle/${articleId}`);
 }
 
-export function LikeOrDislikeArticle(articleId:string,type:LikeOrDislike){
+export function LikeOrDislikeArticle(articleId:string,type:LikeOrDislike,toCancel:boolean){
     return request.put(`/api/Article/LikeOrDislikeArticle/${articleId}`,undefined,{
-        params:{type}
+        params:{type,toCancel}
     });
 }
 
@@ -127,6 +151,10 @@ export function GetUserArticles(query:UserArticleQuery)
 
 export function GetRecentArticles(query:BasePageQuery){
   return request.get("/api/Article/GetRecentArticles",{params:query});
+}
+
+export function SearchArticles(query: BasePageQuery){
+  return request.get("/api/Article/SearchArticles",{params:query});
 }
 
 export function RemoveArticle(articleId:string,trueDelete?:boolean)

@@ -33,6 +33,11 @@ routes.push({
     component: () => import('../views/user/UserProfile.vue')
 });
 routes.push({
+    path: '/article/search',
+    name: 'ArticleSearch',
+    component: () => import('../views/article/ArticleSearchView.vue')
+});
+routes.push({
     path: '/article/detail/:id',
     name: "ArticleDetail",
     component: () => import('../views/article/ArticleDetailView.vue')
