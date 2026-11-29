@@ -1,4 +1,5 @@
 ﻿using Blog.MQ.Core;
+using Blog.MQ.Core.Request;
 using Blog.MQ.Functional;
 using Blog.MQ.Model.Configuration;
 using Blog.MQ.Services.Interfaces;
@@ -75,5 +76,6 @@ public static class ExpansionService
     {
         services.AddScoped<IArticleService, ArticleService>();
         services.AddScoped<INotificationService,NotificationService>();
+        services.AddSingleton<IMQRequestResultHandler, MQResultHandler>();
     }
 }

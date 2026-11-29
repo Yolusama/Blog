@@ -33,4 +33,8 @@ public class Notification
     /// 创建时间
     /// </summary>
     public DateTime? CreateTime { get; set; }
+    /// <summary>
+    /// 源
+    /// </summary>
+    public string SourceId { get; set; }
 }

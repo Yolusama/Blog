@@ -4,7 +4,9 @@ using System.Reflection;
 using System.Text;
 using Blog.MQ.Core.Attributes;
 using Blog.MQ.Core.Request;
+using Blog.MQ.Functional;
 using Blog.MQ.Model.Configuration;
+using Blog.MQ.Model.DTO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
@@ -22,10 +24,9 @@ public class MQConsumer(ILogger<MQConsumer> logger,
     private const int MaxRetryCount = 10;
     private const string RetryCountHeader = "x-retry-count";
     private const ushort DefaultPrefetchCount = 10;
+    const string Controller = nameof(Controller);
     private readonly SemaphoreSlim _consumeGate = new(1, 1);
     private readonly HashSet<string> _consumingQueues = [];
-    private IChannel? _channel;
-    private AsyncEventingBasicConsumer? _consumer;
     private readonly ConcurrentDictionary<string,MethodInfo> _routeHandlers = [];
     private readonly ConcurrentDictionary<string,MQActionHandler> _handlersCache = [];
     private readonly JsonSerializerSettings _serializerSettings = new()
@@ -33,12 +34,16 @@ public class MQConsumer(ILogger<MQConsumer> logger,
         ContractResolver = new CamelCasePropertyNamesContractResolver()
     };
     
+    private IChannel? _channel;
+    private AsyncEventingBasicConsumer? _consumer;
+    private IMQRequestResultHandler? _resultHandler;
+    
     public async Task Register()
     {
         _channel = await connection.CreateChannelAsync();
         _consumer = new AsyncEventingBasicConsumer(_channel);
         _consumer.ReceivedAsync += HandleReceivedAsync;
-        const string Controller = nameof(Controller);
+        _resultHandler = services.GetService<IMQRequestResultHandler>();
         var types = Assembly.GetExecutingAssembly().GetTypes();
         var controllerTypes = types.Where(t => t.GetCustomAttribute<MQControllerAttribute>() != null);
         foreach (var controllerType in controllerTypes)
@@ -64,7 +69,6 @@ public class MQConsumer(ILogger<MQConsumer> logger,
                     await DeclareMessageHandler(queue,
                         config.ClientProvideName, route);
             }
- 
         }
     }
 
@@ -113,38 +117,63 @@ public class MQConsumer(ILogger<MQConsumer> logger,
     
     private async Task HandleReceivedAsync(object sender, BasicDeliverEventArgs ea)
     {
+        var now = DateTime.Now;
+        var needLog = true;
+        Exception? exception = null;
         if (_channel is null)
         {
             return;
         }
         
         var route = ea.RoutingKey;
+        var bodyStr = Encoding.UTF8.GetString(ea.Body.ToArray());
+        var context = new MQRequestContext
+        {
+            Route = ea.RoutingKey,
+            Exchange = ea.Exchange,
+            Body = bodyStr
+        };
         try
         {
             if (_routeHandlers.TryGetValue(route, out var method))
             {
                 var type = method.DeclaringType;
                 var controller = HandleDependencies(type);
-                var bodyStr = Encoding.UTF8.GetString(ea.Body.ToArray());
+                var controllerTypeName = type.Name;
+                var controllerAttr = type.GetCustomAttribute<MQControllerAttribute>();
+                var queue = string.IsNullOrEmpty(controllerAttr.QueueName)
+                    ? (controllerTypeName.EndsWith(Controller)
+                        ? controllerTypeName.Substring(0, controllerTypeName.Length - Controller.Length)
+                        : controllerTypeName)
+                    : controllerAttr.QueueName;
+                context.QueueName = queue;
+                if (type.IsDefined(typeof(MQNoAuditLogAttribute)) 
+                    || method.IsDefined(typeof(MQNoAuditLogAttribute)))
+                    needLog = false;
                 var controllerBase = (MQControllerBase)controller;
-                controllerBase.Context = new MQRequestContext
-                {
-                    Route = ea.RoutingKey,
-                    Exchange = ea.Exchange,
-                    Body = bodyStr
-                };
                 var parameters = method.GetParameters();
-                var values = new  object[parameters.Length];
+                var values = new object[parameters.Length];
+                var model = JsonConvert.DeserializeObject<MQMessageModel>(bodyStr, _serializerSettings);
+                context.RemoteIPAddr = model.RemoteIPAddr;
+                context.ExecuteTime = model.ProduceTime;
+                controllerBase.Context = context;
                 if (values.Length > 0)
                 {
-                    var body = (JObject)JsonConvert.DeserializeObject(bodyStr, _serializerSettings);
+                    var body = (JObject)JsonConvert.DeserializeObject(JsonConvert.SerializeObject(model.Data),
+                        _serializerSettings);
                     var serializer = JsonSerializer.Create(_serializerSettings);
                     for (int i = 0; i < parameters.Length; i++)
                     {
-                        var jToken = body[parameters[i].Name];
-                        values[i] = jToken?.ToObject(parameters[i].ParameterType,serializer);
+                        if (!parameters[i].ParameterType.IsBaseType())
+                        {
+                            var jToken = body[parameters[i].Name];
+                            values[i] = jToken?.ToObject(parameters[i].ParameterType, serializer);
+                        }
+                        else
+                            values[i] = body.ToObject(parameters[i].ParameterType);
                     }
                 }
+
                 var result = Invoke(route, method, controllerBase, values);
                 if (result is not null && method.ReturnType == typeof(Task<>))
                 {
@@ -152,19 +181,29 @@ public class MQConsumer(ILogger<MQConsumer> logger,
                     await task;
                 }
             }
+
             await _channel.BasicAckAsync(ea.DeliveryTag, false);
         }
         catch (Exception e)
         {
-            await HandleConsumeFailureAsync(ea, e);
+           if(await HandleConsumeFailureAsync(ea, e)) 
+               exception = e;
+        }
+        finally
+        {
+            if(needLog && _resultHandler != null)
+            {
+                var executionTime = (int)(DateTime.Now - now).TotalMilliseconds;
+                await _resultHandler.Handle(context,executionTime, exception);
+            }
         }
     }
 
-    private async Task HandleConsumeFailureAsync(BasicDeliverEventArgs ea, Exception exception)
+    private async Task<bool> HandleConsumeFailureAsync(BasicDeliverEventArgs ea, Exception exception)
     {
         if (_channel is null)
         {
-            return;
+            return false;
         }
 
         var retryCount = GetRetryCount(ea.BasicProperties);
@@ -188,7 +227,7 @@ public class MQConsumer(ILogger<MQConsumer> logger,
                 logger.LogError(nackException, "丢弃消息时拒绝确认失败，路由键: {Route}", ea.RoutingKey);
             }
 
-            return;
+            return true;
         }
 
         var nextRetryCount = retryCount + 1;
@@ -212,6 +251,7 @@ public class MQConsumer(ILogger<MQConsumer> logger,
             await _channel.BasicPublishAsync(ea.Exchange, ea.RoutingKey, mandatory: false,
                 basicProperties: properties, body: ea.Body);
             await _channel.BasicAckAsync(ea.DeliveryTag, false);
+            return false;
         }
         catch (Exception retryException)
         {
@@ -224,6 +264,8 @@ public class MQConsumer(ILogger<MQConsumer> logger,
             {
                 logger.LogError(nackException, "消息拒绝确认失败，路由键: {Route}", ea.RoutingKey);
             }
+
+            return false;
         }
     }
 
