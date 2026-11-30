@@ -522,6 +522,12 @@ public partial class SysDbContext
             configurer.Property(ml => ml.RemoteIPAddr)
                 .HasMaxLength(100)
                 .HasComment("远程IP地址");
+            configurer.Property(ml => ml.ActionDesc)
+                .HasMaxLength(100)
+                .HasComment("执行的Action描述信息");
+            configurer.Property(ml => ml.Route)
+                .HasMaxLength(100)
+                .HasComment("消息队列的RouteKey");
             
             configurer.HasIndex(ml=>ml.Action).HasDatabaseName("Index_MQAction_Action");
             configurer.HasIndex(ml=>new {ml.Exchange,ml.QueueName})

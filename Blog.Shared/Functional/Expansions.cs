@@ -79,7 +79,7 @@ public static class Expansions
             if(srcProperty.PropertyType.IsAssignableTo(property.PropertyType))
             { 
                 var value = srcProperty.GetValue(src);
-                if(IsBaseType(property.PropertyType))
+                if(property.PropertyType.IsBaseType())
                     property.SetValue(dest, value);
                 else
                 {
@@ -139,7 +139,7 @@ public static class Expansions
     {
         return Convert.ToInt32(@enum);
     }
-    private static bool IsBaseType(Type type)
+    public static bool IsBaseType(this Type type)
     {
         return type.IsPrimitive || type.IsEnum 
                                 || type == typeof(string)

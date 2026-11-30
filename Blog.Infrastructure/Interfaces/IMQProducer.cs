@@ -1,6 +1,8 @@
-﻿namespace Blog.Infrastructure.Interfaces;
+﻿using Blog.Shared;
+
+namespace Blog.Infrastructure.Interfaces;
 
 public interface IMQProducer
 {
-    public Task Produce<T>(string queue, string exchange, string routeKey, T messageModel);
+    public Task Produce(string queue, string exchange, string routeKey, MQMessageModel messageModel);
 }

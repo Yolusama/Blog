@@ -356,6 +356,90 @@ namespace Blog.EFCoreMigration.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Blog.Domain.CommonDomain.MQActionAuditLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasComment("MQ执行日志Id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)")
+                        .HasComment("MQ执行的Action");
+
+                    b.Property<string>("ActionDesc")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasComment("执行的Action描述信息");
+
+                    b.Property<DateTime?>("ConsumeTime")
+                        .HasColumnType("datetime")
+                        .HasComment("消息最终消费的时间");
+
+                    b.Property<string>("Exception")
+                        .HasColumnType("longtext")
+                        .HasComment("执行最终产生的异常");
+
+                    b.Property<string>("Exchange")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)")
+                        .HasComment("交换机");
+
+                    b.Property<int>("FinalExecuteTime")
+                        .HasColumnType("int")
+                        .HasComment("最终执行耗时：ms");
+
+                    b.Property<string>("ParametersJson")
+                        .IsRequired()
+                        .HasColumnType("json")
+                        .HasComment("参数Json");
+
+                    b.Property<DateTime?>("ProduceTime")
+                        .HasColumnType("datetime")
+                        .HasComment("消息生产发布时间");
+
+                    b.Property<string>("QueueName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)")
+                        .HasComment("队列名");
+
+                    b.Property<string>("RemoteIPAddr")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasComment("远程IP地址");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("int")
+                        .HasComment("手工重试的次数");
+
+                    b.Property<string>("Route")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasComment("消息队列的RouteKey");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Action")
+                        .HasDatabaseName("Index_MQAction_Action");
+
+                    b.HasIndex("Exchange", "QueueName")
+                        .HasDatabaseName("Index_MQAction_Exchange_QueueName");
+
+                    b.ToTable("MQActionAuditLog", null, t =>
+                        {
+                            t.HasComment("MQAction审计日志");
+                        });
+                });
+
             modelBuilder.Entity("Blog.Domain.CommonDomain.Notification", b =>
                 {
                     b.Property<long>("Id")

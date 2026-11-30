@@ -21,6 +21,6 @@ public interface IArticleService
     public Task RemoveArticle(string articleId,bool trueDelete = false);
     public Task ViewArticle(string articleId,int userId);
     public Task LikeOrDislikeArticle(string articleId,int userId,LikeOrDislikeEnum type,bool toCancel);
-    public Task<string> PublishArticle(string articleId);
+    public Task<string> PublishArticle(string articleId,MQMessageModel model);
     public Task CollectArticle(string articleId,int userId,bool toCollect);
 }

@@ -21,6 +21,14 @@ public class MQActionAuditLog : AggregateRoot<long>
     /// </summary>
     public string Action { get; set; }
     /// <summary>
+    /// 执行的Action描述信息
+    /// </summary>
+    public string ActionDesc { get; set; }
+    /// <summary>
+    /// 消息队列RouteKey
+    /// </summary>
+    public string Route { get; set; }
+    /// <summary>
     /// 参数,Json形式
     /// </summary>
     public string ParametersJson { get; set; }

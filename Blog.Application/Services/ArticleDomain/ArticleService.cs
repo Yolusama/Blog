@@ -458,7 +458,7 @@ public class ArticleService(ILogger<ArticleService> logger,
         articleOptions.UpdateTime = DateTime.Now;
     }
 
-    public async Task<string> PublishArticle(string articleId)
+    public async Task<string> PublishArticle(string articleId,MQMessageModel model)
     {
         var article = await articleRepository.All.FirstOrDefaultAsync(a => a.Id == articleId && !a.IsDeleted && a.IsDraft
         && a.PublishStatus == ArticlePublishStatus.Editing.IntValue());
@@ -469,7 +469,7 @@ public class ArticleService(ILogger<ArticleService> logger,
         article.SendToBeAudited();
         //目前无人审核，直接使用MQ异步刷新状态
         await mqProducer.Produce(MQActions.ArticleQueue,rabbitMqConfig.ClientProvideName,
-            MQActions.ArticleAuditAction,new {ArticleId = articleId});
+            MQActions.ArticleAuditAction, model);
         return "已发布，等待审核...页面将关闭！";
     }
     

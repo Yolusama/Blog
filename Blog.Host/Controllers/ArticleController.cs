@@ -123,7 +123,7 @@ public class ArticleController(IArticleService articleService,
     [Authorize]
     public async Task<string> PublishArticle([FromRoute]string articleId)
     {
-       return await articleService.PublishArticle(articleId);
+       return await articleService.PublishArticle(articleId,GetMQMsgModel(new {ArticleId = articleId}));
     }
 
     [HttpPatch("{articleId}")]

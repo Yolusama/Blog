@@ -8,9 +8,9 @@ namespace Blog.Application.Services.CommonDomain;
 
 public class NotificationService(IMQProducer mqProducer,RabbitMQConfig config) : INotificationService
 {
-    public async Task MakeNotification(NotificationDTO notificationDto)
+    public async Task MakeNotification(MQMessageModel<NotificationDTO> messageModel)
     {
         await mqProducer.Produce(MQActions.NotificationQueue, config.ClientProvideName,
-            MQActions.NotificationMakeAction, notificationDto);
+            MQActions.NotificationMakeAction, messageModel);
     }
 }

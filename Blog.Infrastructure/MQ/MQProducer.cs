@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using System.Text.Json;
 using Blog.Infrastructure.Interfaces;
+using Blog.Shared;
 using Blog.Shared.Functional;
 using RabbitMQ.Client;
 
@@ -12,7 +13,7 @@ public class MQProducer(IConnection connection) : IMQProducer
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
-    public async Task Produce<T>(string queue, string exchange, string routeKey, T messageModel)
+    public async Task Produce(string queue, string exchange, string routeKey, MQMessageModel messageModel)
     {
         try
         {
