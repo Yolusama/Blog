@@ -11,4 +11,8 @@
       <PackageReference Include="RabbitMQ.Client" Version="7.2.2" />
     </ItemGroup>
 
+    <ItemGroup>
+      <ProjectReference Include="..\Blog.MQ.Model\Blog.MQ.Model.csproj" />
+    </ItemGroup>
+
 </Project>

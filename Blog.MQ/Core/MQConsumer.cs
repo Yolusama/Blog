@@ -119,6 +119,8 @@ public class MQConsumer(ILogger<MQConsumer> logger,
     {
         var now = DateTime.Now;
         var needLog = true;
+        var parametersJson = string.Empty;
+        var finalExecute = true;
         Exception? exception = null;
         if (_channel is null)
         {
@@ -156,21 +158,19 @@ public class MQConsumer(ILogger<MQConsumer> logger,
                 var model = JsonConvert.DeserializeObject<MQMessageModel>(bodyStr, _serializerSettings);
                 context.RemoteIPAddr = model.RemoteIPAddr;
                 context.ExecuteTime = model.ProduceTime;
+                context.Action = method.Name;
+                context.ActionDesc = method.ToString();
                 controllerBase.Context = context;
                 if (values.Length > 0)
                 {
-                    var body = (JObject)JsonConvert.DeserializeObject(JsonConvert.SerializeObject(model.Data),
+                    parametersJson = JsonConvert.SerializeObject(model.Data);
+                    var body = (JObject)JsonConvert.DeserializeObject(parametersJson,
                         _serializerSettings);
                     var serializer = JsonSerializer.Create(_serializerSettings);
                     for (int i = 0; i < parameters.Length; i++)
                     {
-                        if (!parameters[i].ParameterType.IsBaseType())
-                        {
-                            var jToken = body[parameters[i].Name];
-                            values[i] = jToken?.ToObject(parameters[i].ParameterType, serializer);
-                        }
-                        else
-                            values[i] = body.ToObject(parameters[i].ParameterType);
+                        var jToken = body[parameters[i].Name];
+                        values[i] = jToken?.ToObject(parameters[i].ParameterType, serializer);
                     }
                 }
 
@@ -186,15 +186,17 @@ public class MQConsumer(ILogger<MQConsumer> logger,
         }
         catch (Exception e)
         {
-           if(await HandleConsumeFailureAsync(ea, e)) 
+           finalExecute =  await HandleConsumeFailureAsync(ea, e);
+           if(finalExecute) 
                exception = e;
         }
         finally
         {
-            if(needLog && _resultHandler != null)
+            if(finalExecute && needLog && _resultHandler != null)
             {
                 var executionTime = (int)(DateTime.Now - now).TotalMilliseconds;
-                await _resultHandler.Handle(context,executionTime, exception);
+                await _resultHandler.Handle(context,executionTime,string.IsNullOrEmpty(parametersJson) ? "{}" : parametersJson
+                    ,exception);
             }
         }
     }

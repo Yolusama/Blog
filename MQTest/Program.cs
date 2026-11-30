@@ -2,6 +2,7 @@
 
 using System.Text;
 using System.Text.Json;
+using Blog.MQ.Model.DTO;
 using RabbitMQ.Client;
 
 public struct TestA
@@ -41,7 +42,20 @@ class Program
         test.A = Random.Shared.Next();
         test.B = Guid.NewGuid().ToString();
         test.C = true;
-        body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new {model = test},new JsonSerializerOptions
+        body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new MQMessageModel
+        {
+            ProduceTime = DateTime.Now,
+            RemoteIPAddr = "127.0.0.1",
+            //Data = new {Message = Guid.NewGuid().ToString()}
+            Data = new{ 
+                Model = new TestA
+            {
+                A = Random.Shared.Next(),
+                B = Guid.NewGuid().ToString(),
+                C = Random.Shared.Next(0,2) == 1
+            }
+            }
+        },new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase
         }));

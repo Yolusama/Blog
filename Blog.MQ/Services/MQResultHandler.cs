@@ -6,10 +6,12 @@ namespace Blog.MQ.Services;
 
 public class MQResultHandler(IFreeSql orm,ILogger<MQResultHandler> logger) : IMQRequestResultHandler
 {
-    public async Task Handle(MQRequestContext context, int executionTime, Exception? exception)
+    public async Task Handle(MQRequestContext context, int executionTime,string parametersJson,Exception? exception)
     {
         var log = new MQActionAuditLog();
-        log.Action = context.Route;
+        log.Action = context.Action;
+        log.Route = context.Route;
+        log.ActionDesc = context.ActionDesc;
         log.Exchange = context.Exchange;
         log.QueueName = context.QueueName;
         log.ProduceTime = context.ExecuteTime;
@@ -18,6 +20,7 @@ public class MQResultHandler(IFreeSql orm,ILogger<MQResultHandler> logger) : IMQ
         log.FinalExecuteTime = executionTime;
         log.RemoteIPAddr = context.RemoteIPAddr;
         log.RetryCount = 0;
+        log.ParametersJson = parametersJson;
         await orm.TransactionAsync(async worker =>
         {
             await worker.Orm.Insert(log).ExecuteAffrowsAsync();
