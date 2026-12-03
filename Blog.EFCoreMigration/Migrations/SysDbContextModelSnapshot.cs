@@ -670,9 +670,15 @@ namespace Blog.EFCoreMigration.Migrations
                         .HasColumnType("varchar(64)")
                         .HasComment("用户选项信息表Id");
 
+                    b.Property<DateTime?>("CreateTime")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<bool>("IsFollowing")
                         .HasColumnType("TINYINT(1)")
                         .HasComment("是否已关注");
+
+                    b.Property<DateTime?>("LastUpdateTime")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<int>("ObjectId")
                         .HasMaxLength(64)

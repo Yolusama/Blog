@@ -10,7 +10,6 @@ using Blog.Shared.Enums;
 using Blog.Shared.Exceptions;
 using Blog.Shared.Functional;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Internal;
 
 namespace Blog.Application.Services.UserDomain;
 
@@ -25,13 +24,13 @@ public class UserService(
     private const string ImageBase = "Images";
     public async Task<UserProfile> GetUserProfile(int userId)
     {
-        var user = await userRepository.NoTracking.Where(u => u.Status == (int)UserStatus.Normal)
+        var user = await userRepository.NoTracking.Where(u => u.Status == (UserStatus.Normal.IntValue()))
             .Where(u => u.Id == userId)
             .FirstOrDefaultAsync();
         if (user == null)
             throw new ServiceException("用户不存在!", (int)HttpStatusCode.NotFound);
         var userCreationsCount = await articleRepository.NoTracking
-            .Where(a => a.AuthorId == userId && a.PublishStatus == (int)ArticlePublishStatus.Published)
+            .Where(a => a.AuthorId == userId && a.PublishStatus == ArticlePublishStatus.Published.IntValue())
             .Where(a => !a.IsDeleted && !a.IsDraft)
             .CountAsync();
         return user.ShallowCopy(new UserProfile(), (src, dest) =>
@@ -59,5 +58,36 @@ public class UserService(
             throw new ServiceException("用户不存在！",(int)HttpStatusCode.NotFound);
         user.Avatar = newFileName;
         return newFileName;
+    }
+
+    public async Task FollowUserOrNot(int userId, int targetUserId, bool toCancel)
+    {
+        if(userId == targetUserId)
+            throw new ServiceException("不能关注自己！", HttpStatusCode.BadRequest.IntValue());
+        var user = await userRepository.All
+            .Where(u => u.Status == (int)UserStatus.Normal)
+            .Where(u => u.Id == targetUserId)
+            .FirstOrDefaultAsync();
+        if (user == null)
+            throw new ServiceException("用户不存在！", HttpStatusCode.NotFound.IntValue());
+        var userOption = await userOptionsRepository.NoTracking
+            .FirstOrDefaultAsync(o => o.UserId == userId && o.ObjectId == targetUserId);
+        if (userOption == null)
+        {
+            userOption = new UserOptions
+            {
+                UserId = userId,
+                ObjectId = targetUserId,
+                IsFollowing = true
+            };
+            user.Follow();
+            await userOptionsRepository.AddAsync(userOption);
+        }
+        else
+        {
+            userOption.IsFollowing = false;
+            user.Unfollow();
+            userOptionsRepository.Update(userOption);
+        }
     }
 }

@@ -63,4 +63,12 @@ public class UserController(IUserLoginService userLoginService,IUserService user
     {
         return await userService.ChangeAvatar(profileDto.AvatarFile,profileDto.Avatar,profileDto.UserId);
     }
+
+    [HttpPatch]
+    [UnitOfWork]
+    [Authorize]
+    public async Task FollowUserOrNot([FromBody] UserFollowDTO followDto)
+    {
+        await userService.FollowUserOrNot(followDto.UserId,followDto.TargetUserId,followDto.ToCancel);
+    }
 }

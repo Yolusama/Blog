@@ -8,4 +8,5 @@ namespace Blog.Application.Services.Interfaces.CommonDomain;
 public interface INotificationService
 {
     public Task MakeNotification(MQMessageModel<NotificationDTO> messageModel);
+    public Task<long> GetNotificationUnredCount(int userId);
 }

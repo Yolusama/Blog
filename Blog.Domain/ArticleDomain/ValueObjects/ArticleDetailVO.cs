@@ -45,4 +45,8 @@ public class ArticleDetailVO
     /// 当前用户是否已收藏
     /// </summary>
     public bool Collected { get; set; }
+    /// <summary>
+    /// 是否关注了作者
+    /// </summary>
+    public bool IsAuthorFollowing { get; set; }
 }

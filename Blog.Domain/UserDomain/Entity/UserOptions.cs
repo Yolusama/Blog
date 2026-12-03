@@ -22,4 +22,12 @@ public class UserOptions : AggregateRoot<string>
     /// 是否已关注
     /// </summary>
     public bool IsFollowing { get; set; } = false;
+    /// <summary>
+    /// 创建时间
+    /// </summary>
+    public DateTime? CreateTime { get; private set; } = DateTime.Now;
+    /// <summary>
+    /// 更新时间
+    /// </summary>
+    public DateTime? LastUpdateTime { get; set; }
 }

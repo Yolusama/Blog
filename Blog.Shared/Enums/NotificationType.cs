@@ -2,5 +2,5 @@
 
 public enum NotificationType
 {
-    CommentResponse = 1,GetLikeOrDislike,MessageTrans,ArticleCollected
+    Comment = 1, GetLikeOrDislike, MessageTrans, ArticleCollected, System,GetFollowedOrNot
 }

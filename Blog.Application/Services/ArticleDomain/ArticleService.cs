@@ -30,7 +30,8 @@ public class ArticleService(ILogger<ArticleService> logger,
     IRepository<ArticleSource,long> articleSourceRepository,
     IRepository<ArticleOptions,long> articleOptionsRepository,
     IRepository<ArticleComment,long> articleCommentRepository,
-    IRepository<User,int> userRepository) : IArticleService
+    IRepository<User,int> userRepository,
+    IRepository<UserOptions,string> userOptionsRepository) : IArticleService
 {
     public async Task<ArticleSaveVO> SaveArticle(ArticleSaveModel model)
     {
@@ -313,7 +314,11 @@ public class ArticleService(ILogger<ArticleService> logger,
             detail.Disliked = options.DisLiked;
             detail.Collected = options.HasCollected;
         }
-
+        var userOption = await userOptionsRepository.NoTracking
+            .FirstOrDefaultAsync(o => o.UserId == userId && o.ObjectId == article.AuthorId);
+        if(userOption != null)
+           detail.IsAuthorFollowing = userOption.IsFollowing;
+        
         return detail;
     }
 

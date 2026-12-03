@@ -22,12 +22,20 @@ public class ResponseResultFilter(IMemoryCache cache) : IAsyncResultFilter
         // 解包 Task<T> / ValueTask<T>
         var unwrapped = UnwrapTask(methodReturnType);
 
+        // 文件结果（FileResult 及其派生类 FileStreamResult/FileContentResult 等）：直接放行，不做统一包装
+        // 覆盖两种情况：1) 声明返回类型就是 FileResult；2) 声明为 IActionResult/object 但实际返回了 FileResult
+        if (typeof(FileResult).IsAssignableFrom(unwrapped) || context.Result is FileResult)
+        {
+            await next.Invoke();
+            return;
+        }
+
         // 2. 无返回值：void / Task / ValueTask → 非泛型 Result
         if (unwrapped == typeof(void) || unwrapped == typeof(Task) || unwrapped == typeof(ValueTask))
         {
             await next.Invoke(); // 让空响应正常走完
 
-            var json = ResponseResult.OK()
+            var json = ResponseResult.OK(msg:"操作成功")
                 .ToJson(Constants.SmallCamelcase);
             context.HttpContext.Response.ContentType = "application/json";
             await context.HttpContext.Response.Body.WriteAsync(Encoding.UTF8.GetBytes(json));
