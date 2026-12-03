@@ -281,8 +281,6 @@ function resolveCover(article: ArticleSearchItem) {
 
 .search-header {
     flex: none;
-    padding: 10px 20px;
-    border-bottom: 1px solid var(--border);
 }
 
 .search-main {

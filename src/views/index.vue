@@ -5,7 +5,7 @@
             <section class="home-articles" aria-label="文章列表">
                 <h1 class="section-title">文章列表</h1>
                 <articles-view v-model:query="articleQuery" :articles="articles" :loading="articlesLoading"
-                    height="calc(100vh - 190px)" @change="loadArticles" @create="createArticle"
+                    height="calc(100vh - 210px)" @change="loadArticles" @create="createArticle"
                     :withUserCreation="false" @article-click="openArticle" />
             </section>
             <aside class="home-sidebar">

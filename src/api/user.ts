@@ -40,6 +40,12 @@ export type UserRegisterDTO = {
     verificationCode: string;
 }
 
+export interface UserFollowDTO {
+    userId: number;
+    targetUserId: number;
+    toCancel: boolean;
+}
+
 export async function Login(user: UserLoginDTO, useVerificationCode: boolean) {
     return await request.post(`api/User/Login?UseVerificationCode=${useVerificationCode}`, user);
 }
@@ -63,6 +69,10 @@ export async function VerifyToken(token: string, userId: number) {
 
 export function GetUserprofile(userId:number) {
     return request.get(`api/User/GetUserProfile/${userId}`);
+}
+
+export function FollowUser(followDto: UserFollowDTO) {
+    return request.post('api/User/FollowUserOrNot', followDto);
 }
 
 export function ChangeAvatar(profile: UserProfileDTO) {

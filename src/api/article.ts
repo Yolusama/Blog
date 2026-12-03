@@ -107,6 +107,7 @@ export interface ArticleDetail {
   liked: boolean;
   disliked: boolean;
   collected: boolean;
+  isAuthorFollowing: boolean;
 }
 
 export const LikeOrDislike = {

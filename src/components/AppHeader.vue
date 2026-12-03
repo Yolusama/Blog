@@ -53,6 +53,25 @@
                     </ul>
                 </div>
             </el-popover>
+            <el-popover placement="bottom-end" trigger="hover" :width="150" :popper-style="{ padding: '6px' }">
+                <template #reference>
+                    <el-badge class="message-badge" :value="unreadMessageCount" :max="99"
+                        :hidden="!unreadMessageCount">
+                        <button class="message-entry" type="button" aria-label="消息中心" @click="openMessages">
+                            <el-icon class="message-icon">
+                                <ChatDotSquare />
+                            </el-icon>
+                            <span class="message-label">消息</span>
+                        </button>
+                    </el-badge>
+                </template>
+                <ul class="message-menu">
+                    <li v-for="item in messageMenus" :key="item.key" class="message-menu-item"
+                        @click="openMessageCategory(item.type)">
+                        {{ item.label }}
+                    </li>
+                </ul>
+            </el-popover>
             <el-button type="warning" class="create-button" @click="createArticle">
                 <el-icon>
                     <Plus />
@@ -61,6 +80,7 @@
             </el-button>
         </el-col>
     </el-row>
+    <div class="header-spacer" aria-hidden="true"></div>
 </template>
 
 <script setup lang="ts">
@@ -71,6 +91,7 @@ import { getSource } from '../modules/Request.ts';
 import { Route } from '../modules/Route.ts';
 import stateStorage from '../modules/StateStorage.ts';
 import type { User } from '../api/user.ts';
+import { GetUnreadMessageCount, MessageType, MessageTypeLabels } from '../api/message.ts';
 
 /**
  * 站点顶部导航：Logo 回首页、关键字搜索并跳转搜索页、用户卡片与创作入口。
@@ -87,6 +108,7 @@ const route = useRoute();
 
 const keyWord = ref(props.initialKeyword);
 const searchContent = ref<string[]>([]);
+const unreadMessageCount = ref(0);
 const user = ref<User>({
     userId: 0,
     nickname: '',
@@ -108,6 +130,15 @@ const menus = [
     { key: 'content', label: '内容管理', icon: 'Opportunity', path: '/article/creation' }
 ];
 
+const messageMenus = [
+    { key: 'all', label: '全部消息', type: null as MessageType | null },
+    ...Object.values(MessageType).map(type => ({
+        key: `type-${type}`,
+        label: MessageTypeLabels[type],
+        type: type as MessageType | null
+    }))
+];
+
 let contentRequestId = 0;
 
 onMounted(() => {
@@ -115,7 +146,31 @@ onMounted(() => {
     if (storedUser) {
         user.value = storedUser;
     }
+    loadUnreadMessageCount();
 });
+
+async function loadUnreadMessageCount() {
+    if (!user.value.userId) {
+        return;
+    }
+    try {
+        const res = await GetUnreadMessageCount();
+        if (res.success) {
+            unreadMessageCount.value = Number(res.data) || 0;
+        }
+    } catch {
+        // 未读数获取失败不影响导航使用
+    }
+}
+
+function openMessages() {
+    router.push('/notification').catch(() => undefined);
+}
+
+function openMessageCategory(type: MessageType | null) {
+    const query = type === null ? undefined : { type: String(type) };
+    router.push({ path: '/notification', query }).catch(() => undefined);
+}
 
 watch(() => props.initialKeyword, value => {
     keyWord.value = value;
@@ -165,10 +220,31 @@ async function getRemoteContent(query: string) {
 </script>
 
 <style scoped>
+.header,
+.header-spacer {
+    --app-header-height: 60px;
+}
+
 .header {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 1000;
+    box-sizing: border-box;
+    height: var(--app-header-height);
+    padding: 0 24px;
+    background: var(--bg);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(10px);
     flex-wrap: nowrap;
     width: 100%;
     text-align: left;
+}
+
+.header-spacer {
+    height: var(--app-header-height);
 }
 
 .header-logo,
@@ -218,6 +294,55 @@ async function getRemoteContent(query: string) {
 .user-avatar {
     flex-shrink: 0;
     cursor: pointer;
+}
+
+.message-entry {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: #6b6a72;
+    font: inherit;
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.message-entry:hover,
+.message-entry:focus-visible {
+    color: #fc5531;
+}
+
+.message-icon {
+    font-size: 21px;
+}
+
+.message-label {
+    font-size: 12px;
+    line-height: 1;
+}
+
+.message-menu {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.message-menu-item {
+    padding: 8px 12px;
+    border-radius: 6px;
+    color: #4e5969;
+    font-size: 14px;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.message-menu-item:hover {
+    background: #fff1ec;
+    color: #fc5531;
 }
 
 .user-card {
@@ -336,6 +461,14 @@ async function getRemoteContent(query: string) {
 }
 
 @media (max-width: 640px) {
+    .header {
+        padding: 0 16px;
+    }
+
+    .message-label {
+        display: none;
+    }
+
     .blog-image {
         width: 34px;
         height: 34px;

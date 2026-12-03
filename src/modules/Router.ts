@@ -42,6 +42,11 @@ routes.push({
     name: "ArticleDetail",
     component: () => import('../views/article/ArticleDetailView.vue')
 })
+routes.push({
+    path: '/notification',
+    name: 'Notification',
+    component: () => import('../views/notification/index.vue')
+})
 
 const router = createRouter({
     history: createWebHistory(),

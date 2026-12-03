@@ -31,14 +31,19 @@
                             <span class="author-name">{{ detail.authorName || '匿名用户' }}</span>
                             <span class="author-sub">发布者</span>
                         </div>
-                        <el-button class="follow-button" round @click="followAuthor">+ 关注</el-button>
+                        <el-button class="follow-button" round :loading="followPending" @click="followAuthor">
+                            {{ detail.isAuthorFollowing ? '取消关注' : '+ 关注' }}
+                        </el-button>
                     </section>
 
                     <section v-if="coverUrl || detail.abstract" class="detail-summary">
                         <el-image v-if="coverUrl" class="summary-cover" :src="coverUrl" fit="cover" alt="文章封面" />
                         <div class="summary-text">
-                            <span class="summary-label">摘要</span>
-                            <p class="summary-body">{{ detail.abstract || '作者暂未填写摘要' }}</p>
+                            <el-tooltip :content="detail.abstract || '作者暂未填写摘要'" placement="top" :show-after="300">
+                                <button class="summary-body" type="button" @click="abstractDialogVisible = true">
+                                    {{ detail.abstract || '作者暂未填写摘要' }}
+                                </button>
+                            </el-tooltip>
                         </div>
                     </section>
 
@@ -124,6 +129,10 @@
                 </el-empty>
             </div>
         </main>
+
+        <el-dialog v-model="abstractDialogVisible" title="摘要详情" width="min(600px, 90vw)">
+            <p class="abstract-dialog-body">{{ detail?.abstract || '作者暂未填写摘要' }}</p>
+        </el-dialog>
     </div>
 </template>
 
@@ -147,6 +156,9 @@ import {
 import { getSource } from '../../modules/Request.ts';
 import { CreationDecalrations, DefaultArticleCover, GetLabelFromValue } from '../../modules/Common.ts';
 import { loading } from '../../modules/Utils.ts';
+import { FollowUser } from '../../api/user.ts';
+import type { User } from '../../api/user.ts';
+import stateStorage from '../../modules/StateStorage.ts';
 
 interface TocItem {
     id: string;
@@ -164,6 +176,8 @@ const contentRef = ref<HTMLDivElement | null>(null);
 const toc = ref<TocItem[]>([]);
 const likePending = ref(false);
 const collectPending = ref(false);
+const followPending = ref(false);
+const abstractDialogVisible = ref(false);
 let originalTitle = '';
 
 const coverUrl = computed(() => resolveCoverUrl());
@@ -338,8 +352,40 @@ function openComments() {
     ElMessage.info('评论功能开发中');
 }
 
-function followAuthor() {
-    ElMessage.info('关注功能开发中');
+async function followAuthor() {
+    const current = detail.value;
+    const user = stateStorage.get<User>('User');
+    if (!current || followPending.value) {
+        return;
+    }
+    if (!user?.userId) {
+        ElMessage.warning('请先登录后再关注作者');
+        return;
+    }
+    if (user.userId === current.authorId) {
+        ElMessage.info('不能关注自己');
+        return;
+    }
+
+    followPending.value = true;
+    try {
+        const toCancel = current.isAuthorFollowing;
+        const res = await FollowUser({
+            userId: user.userId,
+            targetUserId: current.authorId,
+            toCancel
+        });
+        if (!res.success) {
+            ElMessage.error(res.message);
+            return;
+        }
+        current.isAuthorFollowing = !toCancel;
+        ElMessage.success(toCancel ? '已取消关注' : '已关注作者');
+    } catch (error) {
+        showRequestError(error);
+    } finally {
+        followPending.value = false;
+    }
 }
 
 async function shareArticle() {
@@ -522,6 +568,8 @@ function formatDateTime(value?: string | Date) {
     gap: 16px;
     margin-bottom: 30px;
     padding: 14px 18px;
+    height: 285px;
+    box-sizing: border-box;
     border: 1px solid #ece1cb;
     border-radius: 12px;
     background: rgba(255, 253, 247, 0.9);
@@ -529,9 +577,10 @@ function formatDateTime(value?: string | Date) {
 }
 
 .summary-cover {
-    flex: none;
-    width: 136px;
-    height: 102px;
+    flex: 0 0 30%;
+    width: 30%;
+    height: 80%;
+    align-self: center;
     border-radius: 8px;
     overflow: hidden;
     background: #f2ece0;
@@ -539,25 +588,41 @@ function formatDateTime(value?: string | Date) {
 
 .summary-text {
     display: flex;
+    flex: 1;
     flex-direction: column;
-    justify-content: center;
-    gap: 6px;
+    justify-content: flex-start;
     min-width: 0;
 }
 
-.summary-label {
-    color: #a3833f;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 1px;
-}
-
 .summary-body {
+    display: -webkit-box;
+    width: 100%;
     margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: transparent;
     color: #5f5a4e;
     font-size: 15px;
     line-height: 1.7;
     word-break: break-word;
+    text-align: left;
+    cursor: pointer;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 10;
+}
+
+.summary-body:hover {
+    color: #a4671f;
+}
+
+.abstract-dialog-body {
+    margin: 0;
+    color: #5f5a4e;
+    font-size: 15px;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 .article-content {
@@ -571,7 +636,7 @@ function formatDateTime(value?: string | Date) {
 .article-content :deep(h2),
 .article-content :deep(h3),
 .article-content :deep(h4) {
-    scroll-margin-top: 24px;
+    scroll-margin-top: 84px;
 }
 
 .article-content :deep(a) {
@@ -600,7 +665,7 @@ function formatDateTime(value?: string | Date) {
 
 .detail-rail {
     position: sticky;
-    top: 24px;
+    top: 84px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -765,15 +830,6 @@ function formatDateTime(value?: string | Date) {
 
     .detail-title {
         font-size: 26px;
-    }
-
-    .detail-summary {
-        flex-direction: column;
-    }
-
-    .summary-cover {
-        width: 100%;
-        height: 208px;
     }
 
     .detail-rail {
