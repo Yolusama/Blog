@@ -41,9 +41,4 @@ public class MessageService(IFreeSql orm,ILogger<MessageService> logger) : IMess
         });
         logger.LogInformation("CreateUserActionMessage: {0},action:{1}", message.ToJson(),exists ? "update" : "create");
     }
-
-    public void CreateCommentMessage(CommentMessage message)
-    {
-        throw new NotImplementedException();
-    }
 }
