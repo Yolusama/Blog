@@ -9,6 +9,7 @@ public static class Constants
     public const string SySDb = nameof(SySDb);
     public const string MigrationDb = nameof(MigrationDb);
     public const string FileResponseHeader = "application/octet-stream";
+    public const string TokenHeader = "Authorization";
     public const string DefaultUserAvatar = "default-user.png";
     public const string DefaultArticleCover = "default-article-cover.png";
     public const string RabbitMQConfigKey = "RabbitMQConfig";
@@ -20,6 +21,7 @@ public static class Constants
     public const string StaticFiles = nameof(StaticFiles);
     public const string StaticFilesRequestPath = StaticFiles + ":RequestPath";
     public const string StaticFilesStorePath = StaticFiles + ":BasePath";
+    public const string HubPathKey = "HubPath";
     public const string Untitled = "未命名";
     public const int UserMaxDraftCount = 5;
     public const int ArticleRankingMaxCount = 10;

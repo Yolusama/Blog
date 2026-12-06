@@ -2,6 +2,7 @@ using Blog.Application.Services;
 using Blog.HostedServices;
 using Blog.Infrastructure;
 using Blog.Infrastructure.Expansions;
+using Blog.Infrastructure.WebSocket;
 using Blog.Middlewares;
 using Blog.Services.Filters;
 using Blog.Shared;
@@ -28,6 +29,7 @@ builder.Services.AddDomainEventChannel();
 builder.Services.AddEmailSender();
 builder.Services.AddArticleSourceHandler();
 builder.Services.AddJobs();
+builder.Services.AddWebSocketWithSignalR();
 
 builder.Services.AddRedis(builder.Configuration
     .GetConnectionString(Constants.Redis)
@@ -76,5 +78,6 @@ app.UseAuthorization();
 app.UseMiddleware<ProjectAuditLogMiddleware>();
 
 app.MapControllers();
+app.MapHub<ProjectHub>(builder.Configuration[Constants.HubPathKey]);
 
 app.Run();

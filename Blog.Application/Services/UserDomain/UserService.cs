@@ -1,7 +1,10 @@
 ﻿using System.Net;
 using Blog.Application.Attributes;
+using Blog.Application.Services.Interfaces.MessageDomain;
 using Blog.Application.Services.UserDomain.Interfaces;
 using Blog.Domain.ArticleDomain.Entity;
+using Blog.Domain.MessageDomain.DTO;
+using Blog.Domain.MessageDomain.Entity;
 using Blog.Domain.UserDomain.Entity;
 using Blog.Domain.UserDomain.ValueObjects;
 using Blog.Infrastructure.Interfaces;
@@ -16,6 +19,7 @@ namespace Blog.Application.Services.UserDomain;
 [ServiceInjection]
 public class UserService(
     IConfiguration configuration,
+    IMessageService messageService,
     ILogger<UserService> logger,
     IRepository<User, int> userRepository,
     IRepository<UserOptions, string> userOptionsRepository,
@@ -60,7 +64,7 @@ public class UserService(
         return newFileName;
     }
 
-    public async Task FollowUserOrNot(int userId, int targetUserId, bool toCancel)
+    public async Task FollowUserOrNot(int userId, int targetUserId, bool toCancel,MQMessageModel<UserActionMessage> messageModel)
     {
         if(userId == targetUserId)
             throw new ServiceException("不能关注自己！", HttpStatusCode.BadRequest.IntValue());
@@ -85,9 +89,22 @@ public class UserService(
         }
         else
         {
+            if(toCancel)
+            {
+                userOption.IsFollowing = false;
+                user.Unfollow();
+                userOptionsRepository.Update(userOption);
+            }
+            
             userOption.IsFollowing = false;
             user.Unfollow();
             userOptionsRepository.Update(userOption);
         }
+        await messageService.CreateUserActionMessage(messageModel,new UserActionMessageDTO
+        {
+            NotificationDetailType = toCancel ? NotificationTypeDetail.Unfollow : NotificationTypeDetail.Follow,
+            SenderId = userId,
+            ReceiverId = targetUserId
+        });
     }
 }

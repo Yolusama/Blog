@@ -7,20 +7,19 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Blog.Controllers;
 
-public class ProjectControllerBase : ControllerBase
+public abstract class ProjectControllerBase : ControllerBase
 {
-    private const string AuthorizationHeaderName = "Authorization";
     [NonAction]
     public UserJwtInfo GetCurrentUser()
     {
         var jwtService = Request.HttpContext.RequestServices.GetRequiredService<IJwtService>();
-        var token = Request.Headers[AuthorizationHeaderName].ToString().Replace("Bearer ", "");
+        var token = Request.Headers[Constants.TokenHeader].ToString().Replace("Bearer ", "");
         if (string.IsNullOrEmpty(token))
             throw new ServiceException("没有授权令牌",401);
         return jwtService.Parse<UserJwtInfo>(token);
     }
 
-    protected MQMessageModel<T> GetMQMsgModel<T>(T model)
+    protected MQMessageModel<T> GetMQMsgModel<T>(T? model = default(T))
     {
         return new MQMessageModel<T>
         {

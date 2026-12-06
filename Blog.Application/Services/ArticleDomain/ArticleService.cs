@@ -3,11 +3,14 @@ using System.Net;
 using System.Runtime.Serialization;
 using Blog.Application.Attributes;
 using Blog.Application.Services.Interfaces.ArticleDomain;
+using Blog.Application.Services.Interfaces.MessageDomain;
 using Blog.Application.Services.UserDomain.Configuration;
 using Blog.Domain.ArticleDomain.Entity;
 using Blog.Domain.ArticleDomain.DTO;
 using Blog.Domain.ArticleDomain.Services.Interfaces;
 using Blog.Domain.ArticleDomain.ValueObjects;
+using Blog.Domain.MessageDomain.DTO;
+using Blog.Domain.MessageDomain.Entity;
 using Blog.Domain.UserDomain.Entity;
 using Blog.Infrastructure.Expansions;
 using Blog.Infrastructure.Interfaces;
@@ -26,6 +29,7 @@ public class ArticleService(ILogger<ArticleService> logger,
     IArticleSourceHandler articleSourceHandler,
     RabbitMQConfig rabbitMqConfig,
     IMQProducer mqProducer,
+    IMessageService messageService,
     IRepository<Article,string> articleRepository,
     IRepository<ArticleSource,long> articleSourceRepository,
     IRepository<ArticleOptions,long> articleOptionsRepository,
@@ -419,7 +423,7 @@ public class ArticleService(ILogger<ArticleService> logger,
         }
     }
 
-    public async Task LikeOrDislikeArticle(string articleId, int userId, LikeOrDislikeEnum type,bool toCancel)
+    public async Task LikeOrDislikeArticle(string articleId, int userId, LikeOrDislikeEnum type,bool toCancel,MQMessageModel<UserActionMessage> messageModel)
     {
         var articleOptions = await articleOptionsRepository.All
             .FirstOrDefaultAsync(a => a.ArticleId == articleId && a.UserId == userId);
@@ -459,7 +463,13 @@ public class ArticleService(ILogger<ArticleService> logger,
             default:
                 throw new ArgumentOutOfRangeException(nameof(type), type, null);
         }
-
+        
+        await messageService.CreateUserActionMessage(messageModel,new UserActionMessageDTO
+        {
+            NotificationDetailType = type == LikeOrDislikeEnum.Like ? NotificationTypeDetail.Like : NotificationTypeDetail.Dislike,
+            SenderId = userId,
+            ReceiverId = article.AuthorId,
+        });
         articleOptions.UpdateTime = DateTime.Now;
     }
 
@@ -479,7 +489,7 @@ public class ArticleService(ILogger<ArticleService> logger,
     }
     
 
-    public async Task CollectArticle(string articleId, int userId, bool toCollect)
+    public async Task CollectArticle(string articleId, int userId, bool toCollect,MQMessageModel<UserActionMessage> messageModel)
     {
         var article = await articleRepository.NoTracking.FirstOrDefaultAsync(a => a.Id == articleId);
         if (article == null)
@@ -504,7 +514,16 @@ public class ArticleService(ILogger<ArticleService> logger,
             article.CancelCollect();
             options.HasCollected = false;
         }
-
+        if(toCollect)
+        {
+            await messageService.CreateUserActionMessage(messageModel,
+                new UserActionMessageDTO
+                {
+                    NotificationDetailType = NotificationTypeDetail.Collect,
+                    SenderId = userId,
+                    ReceiverId = article.AuthorId
+                });
+        }
         if (!optionsInit)
             articleOptionsRepository.Update(options);
     }

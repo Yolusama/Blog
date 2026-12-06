@@ -1,5 +1,6 @@
 ﻿using Blog.Application.Attributes;
 using Blog.Application.Services.UserDomain.Interfaces;
+using Blog.Domain.MessageDomain.Entity;
 using Blog.Domain.UserDomain.DTO;
 using Blog.Domain.UserDomain.ValueObjects;
 using Microsoft.AspNetCore.Authorization;
@@ -8,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Blog.Controllers;
 
 [ApplicationService]
-public class UserController(IUserLoginService userLoginService,IUserService userService) : ControllerBase
+public class UserController(IUserLoginService userLoginService,IUserService userService) : ProjectControllerBase
 {
     [HttpPost]
     [UnitOfWork]
@@ -69,6 +70,6 @@ public class UserController(IUserLoginService userLoginService,IUserService user
     [Authorize]
     public async Task FollowUserOrNot([FromBody] UserFollowDTO followDto)
     {
-        await userService.FollowUserOrNot(followDto.UserId,followDto.TargetUserId,followDto.ToCancel);
+        await userService.FollowUserOrNot(followDto.UserId,followDto.TargetUserId,followDto.ToCancel,GetMQMsgModel<UserActionMessage>());
     }
 }

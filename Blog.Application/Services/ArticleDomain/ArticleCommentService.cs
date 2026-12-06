@@ -3,8 +3,10 @@ using Blog.Application.Attributes;
 using Blog.Application.Services.Interfaces.ArticleDomain;
 using Blog.Domain.ArticleDomain.DTO;
 using Blog.Domain.ArticleDomain.Entity;
+using Blog.Domain.MessageDomain.Entity;
 using Blog.Domain.UserDomain.Entity;
 using Blog.Infrastructure.Interfaces;
+using Blog.Infrastructure.WebSocket;
 using Blog.Shared;
 using Blog.Shared.Enums;
 using Blog.Shared.Exceptions;
@@ -17,7 +19,9 @@ namespace Blog.Application.Services.ArticleDomain;
 public class ArticleCommentService(IRepository<ArticleComment,long> articleCommentRepository,
     IRepository<ArticleCommentOptions,long> articleCommentOptionsRepository,
     IRepository<User,int> userRepository,
-    ILogger<ArticleCommentService> logger) : IArticleCommentService
+    IRepository<Article,string> articleRepository,
+    ILogger<ArticleCommentService> logger,
+    ProjectHub hub) : IArticleCommentService
 {
     public async Task<long> WriteComment(ArticleCommentDTO commentDto)
     {
@@ -25,6 +29,21 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         if(commentDto.RootId != Constants.EOF)
             comment.SetRootId(commentDto.RootId);
         await articleCommentRepository.InsertIdentityAsync(comment);
+        var article = await articleRepository.NoTracking.FirstOrDefaultAsync(a => a.Id == commentDto.ArticleId);
+        if(article == null)
+            throw new ServiceException("文章内容不存在", HttpStatusCode.NotFound.IntValue());
+        var user =await userRepository.NoTracking.FirstOrDefaultAsync(u => u.Id == comment.UserId);
+        if(user == null)
+            throw new ServiceException("用户不存在", HttpStatusCode.NotFound.IntValue());
+        var message = new CommentMessage();
+        message.IsRead = false;
+        message.CommentId = comment.Id;
+        message.SenderId = comment.UserId;
+        message.SenderName = user.Nickname;
+        message.SenderAvatar = user.Avatar;
+        message.ReceiverId = article.AuthorId;
+        message.Content = comment.Content;
+        await hub.SendMessage(article.AuthorId,message,MessageTransferType.Comment);
         return comment.Id;
     }
 

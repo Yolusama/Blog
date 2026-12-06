@@ -1,6 +1,8 @@
-﻿namespace Blog.Domian.MessageDomain.Entity;
+﻿using Blog.Shared;
 
-public class ChatMessage
+namespace Blog.Domain.MessageDomain.Entity;
+
+public class ChatMessage : AggregateRoot<long>
 {
     
 }

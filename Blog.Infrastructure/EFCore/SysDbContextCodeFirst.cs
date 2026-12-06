@@ -1,6 +1,7 @@
 ﻿using System.Reflection;
 using Blog.Domain.ArticleDomain.Entity;
 using Blog.Domain.CommonDomain;
+using Blog.Domain.MessageDomain.Entity;
 using Blog.Domain.UserDomain.Entity;
 using Blog.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -16,9 +17,10 @@ public partial class SysDbContext
         builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
 
         #region 用户表迁移
+
         builder.Entity<User>().ToTable(nameof(User), t => t.HasComment("用户表"));
         builder.Entity<User>().HasKey(u => u.Id);
-        
+
         builder.Entity<User>().Property(u => u.Id)
             .UseMySqlIdentityColumn()
             .HasComment("用户Id")
@@ -74,11 +76,12 @@ public partial class SysDbContext
         #endregion
 
         #region 文章表迁移
+
         builder.Entity<Article>().ToTable(nameof(Article),
             t => t.HasComment("文章表"));
         builder.Entity<Article>()
             .HasKey(a => a.Id);
-        
+
         builder.Entity<Article>()
             .Property(a => a.Id)
             .HasMaxLength(64)
@@ -137,15 +140,15 @@ public partial class SysDbContext
         builder.Entity<Article>().Property(x => x.SavedWhenInit)
             .HasColumnType("tinyint(1)")
             .HasComment("初始化保存,在手动保存后失效");
-        builder.Entity<Article>() .Property(x => x.PublishTime)
+        builder.Entity<Article>().Property(x => x.PublishTime)
             .HasComment("发布时间")
             .HasColumnType("datetime");
-        builder.Entity<Article>().Property(x=>x.CollectCount)
+        builder.Entity<Article>().Property(x => x.CollectCount)
             .HasComment("收藏数");
-        builder.Entity<Article>().Property(x=>x.PublishStatus)
+        builder.Entity<Article>().Property(x => x.PublishStatus)
             .IsRequired(false)
             .HasComment("发布状态");
-        builder.Entity<Article>().Property(x=>x.CreationDeclaration)
+        builder.Entity<Article>().Property(x => x.CreationDeclaration)
             .HasMaxLength(256)
             .HasComment("创作声明");
         builder.Entity<Article>().Property(x => x.IsDeleted)
@@ -168,6 +171,7 @@ public partial class SysDbContext
         #endregion
 
         #region 文章选项信息表迁移
+
         builder.Entity<ArticleOptions>().ToTable(nameof(ArticleOptions), t =>
             t.HasComment("文章选项信息表"));
 
@@ -191,46 +195,46 @@ public partial class SysDbContext
             .Property(x => x.Liked)
             .HasColumnType("tinyint(1)")
             .HasComment("是否点赞");
-         builder.Entity<ArticleOptions>()
-             .Property(x => x.DisLiked)
-             .HasColumnType("tinyint(1)")
-             .HasComment("是否点踩");
-         builder.Entity<ArticleOptions>()
-             .Property(x => x.Viewed)
-             .HasColumnType("tinyint(1)")
-             .HasComment("是否查看过");
-         builder.Entity<ArticleOptions>()
-             .Property(x => x.HasCommentedOn)
-             .HasColumnType("tinyint(1)")
-             .HasComment("是否已评论过该文章");
-         builder.Entity<ArticleOptions>()
-             .Property(x => x.HasCollected)
-             .HasColumnType("tinyint(1)")
-             .HasComment("是否已收藏该文章");
-         builder.Entity<ArticleOptions>()
-             .Property(x => x.CreateTime)
-             .HasComment("创建时间");
-         builder.Entity<ArticleOptions>()
-             .Property(x => x.UpdateTime)
-             .HasComment("更新时间");
-         
-         builder.Entity<ArticleOptions>()
-             .HasIndex(x => x.CreateTime)
-             .HasDatabaseName("Index_ArticleOptions_CreateTime");
         builder.Entity<ArticleOptions>()
-            .HasIndex(x => new {x.ArticleId, x.UserId})
+            .Property(x => x.DisLiked)
+            .HasColumnType("tinyint(1)")
+            .HasComment("是否点踩");
+        builder.Entity<ArticleOptions>()
+            .Property(x => x.Viewed)
+            .HasColumnType("tinyint(1)")
+            .HasComment("是否查看过");
+        builder.Entity<ArticleOptions>()
+            .Property(x => x.HasCommentedOn)
+            .HasColumnType("tinyint(1)")
+            .HasComment("是否已评论过该文章");
+        builder.Entity<ArticleOptions>()
+            .Property(x => x.HasCollected)
+            .HasColumnType("tinyint(1)")
+            .HasComment("是否已收藏该文章");
+        builder.Entity<ArticleOptions>()
+            .Property(x => x.CreateTime)
+            .HasComment("创建时间");
+        builder.Entity<ArticleOptions>()
+            .Property(x => x.UpdateTime)
+            .HasComment("更新时间");
+
+        builder.Entity<ArticleOptions>()
+            .HasIndex(x => x.CreateTime)
+            .HasDatabaseName("Index_ArticleOptions_CreateTime");
+        builder.Entity<ArticleOptions>()
+            .HasIndex(x => new { x.ArticleId, x.UserId })
             .HasDatabaseName("Index_ArticleOptions_ArticleId_UserId");
 
         #endregion
 
         #region 文字评论表迁移
+
         builder.Entity<ArticleComment>()
             .ToTable(nameof(ArticleComment), t => t.HasComment("文章评论表"));
         builder.Entity<ArticleComment>()
             .HasKey(x => x.Id);
         builder.Entity<ArticleComment>()
             .Property(x => x.Id)
-            .UseMySqlIdentityColumn()
             .HasColumnType("bigint")
             .HasComment("文章评论Id");
         builder.Entity<ArticleComment>().Property(x => x.Content)
@@ -238,7 +242,7 @@ public partial class SysDbContext
             .HasMaxLength(2000)
             .HasComment("内容");
         builder.Entity<ArticleComment>()
-            .Property(x => x.CreateTime) 
+            .Property(x => x.CreateTime)
             .HasComment("创建时间");
         builder.Entity<ArticleComment>().Property(x => x.LikeCount)
             .IsRequired()
@@ -280,6 +284,7 @@ public partial class SysDbContext
         #endregion
 
         #region 文章资源表迁移
+
         builder.Entity<ArticleSource>().ToTable(nameof(ArticleSource),
             t => t.HasComment("文章内资源表"));
         builder.Entity<ArticleSource>()
@@ -312,49 +317,51 @@ public partial class SysDbContext
         builder.Entity<ArticleSource>()
             .HasIndex(x => x.CreateTime)
             .HasDatabaseName("IX_ArticleSourceCreateTime");
+
         #endregion
 
         #region 文章评论选项信息表迁移
+
         builder.Entity<ArticleCommentOptions>()
             .ToTable(nameof(ArticleCommentOptions), t => t.HasComment("文章评论选项信息表"));
 
         builder.Entity<ArticleCommentOptions>(configure =>
         {
-               configure.HasKey(x => x.Id);
-               
-               configure.Property(x => x.Id)
-                     .HasColumnType("bigint")
-                     .UseMySqlIdentityColumn()
-                     .HasComment("文章评论选项信息Id");
-               configure.Property(x => x.CommentId)
-                     .IsRequired()
-                     .HasColumnType("bigint")
-                     .HasComment("文章评论Id");
-               configure.Property(x => x.UserId)
-                     .IsRequired()
-                     .HasColumnType("int")
-                     .HasComment("用户Id");
-               configure.Property(x => x.Liked)
-                     .IsRequired()
-                     .HasColumnType("tinyint(1)")
-                     .HasComment("是否点赞");
-               configure.Property(x => x.Disliked)
-                   .IsRequired()
-                   .HasColumnType("tinyint(1)")
-                     .HasComment("是否点踩");
-               configure.Property(x => x.CreateTime)
-                   .HasColumnType("datetime")
-                   .HasComment("创建时间");
-               configure.Property(x => x.UpdateTime)
-                     .HasColumnType("datetime")
-                     .HasComment("修改时间");
-               
-               configure.HasIndex(x => x.UserId)
-                   .HasDatabaseName("IX_ArticleCommentOptions_UserId");
-               configure.HasIndex(x => x.CommentId)
-                   .HasDatabaseName("IX_ArticleCommentOptions_CommentId");
-               configure.HasIndex(x => x.CreateTime)
-                   .HasDatabaseName("Index_ArticleCommentOptions_CreateTime");
+            configure.HasKey(x => x.Id);
+
+            configure.Property(x => x.Id)
+                .HasColumnType("bigint")
+                .UseMySqlIdentityColumn()
+                .HasComment("文章评论选项信息Id");
+            configure.Property(x => x.CommentId)
+                .IsRequired()
+                .HasColumnType("bigint")
+                .HasComment("文章评论Id");
+            configure.Property(x => x.UserId)
+                .IsRequired()
+                .HasColumnType("int")
+                .HasComment("用户Id");
+            configure.Property(x => x.Liked)
+                .IsRequired()
+                .HasColumnType("tinyint(1)")
+                .HasComment("是否点赞");
+            configure.Property(x => x.Disliked)
+                .IsRequired()
+                .HasColumnType("tinyint(1)")
+                .HasComment("是否点踩");
+            configure.Property(x => x.CreateTime)
+                .HasColumnType("datetime")
+                .HasComment("创建时间");
+            configure.Property(x => x.UpdateTime)
+                .HasColumnType("datetime")
+                .HasComment("修改时间");
+
+            configure.HasIndex(x => x.UserId)
+                .HasDatabaseName("IX_ArticleCommentOptions_UserId");
+            configure.HasIndex(x => x.CommentId)
+                .HasDatabaseName("IX_ArticleCommentOptions_CommentId");
+            configure.HasIndex(x => x.CreateTime)
+                .HasDatabaseName("Index_ArticleCommentOptions_CreateTime");
         });
 
         #endregion
@@ -422,11 +429,12 @@ public partial class SysDbContext
         #endregion
 
         #region 用户选项信息表
+
         builder.Entity<UserOptions>(configurer =>
         {
             configurer.ToTable(nameof(UserOptions), t => t.HasComment("用户选项信息表"));
             configurer.HasKey(uo => uo.Id);
-            
+
             configurer.Property(uo => uo.Id)
                 .HasMaxLength(64)
                 .HasComment("用户选项信息表Id");
@@ -439,15 +447,17 @@ public partial class SysDbContext
             configurer.Property(uo => uo.IsFollowing)
                 .HasColumnType("TINYINT(1)")
                 .HasComment("是否已关注");
-            
-            configurer.HasIndex(uo=>uo.UserId)
+
+            configurer.HasIndex(uo => uo.UserId)
                 .HasDatabaseName("IX_UserOptions_UserId");
-            configurer.HasIndex(uo=>uo.ObjectId)
+            configurer.HasIndex(uo => uo.ObjectId)
                 .HasDatabaseName("IX_UserOptions_ObjectId");
         });
+
         #endregion
 
         #region 通知信息表迁移
+
         builder.Entity<Notification>(configurer =>
         {
             configurer.ToTable(nameof(Notification), t => t.HasComment("通知信息表"));
@@ -478,11 +488,13 @@ public partial class SysDbContext
 
             configurer.HasIndex(n => n.SenderId).HasDatabaseName("Index_Notification_SenderId");
             configurer.HasIndex(n => n.ReceiverId).HasDatabaseName("Index_Notification_ReceiverId");
-            configurer.HasIndex(n=>n.Type).HasDatabaseName("Index_Notification_Type");
+            configurer.HasIndex(n => n.Type).HasDatabaseName("Index_Notification_Type");
         });
+
         #endregion
 
-        #region MQ Action执行审计日志
+        #region MQ Action执行审计日志表迁移
+
         builder.Entity<MQActionAuditLog>(configurer =>
         {
             configurer.ToTable(nameof(MQActionAuditLog), t => t.HasComment("MQAction审计日志"));
@@ -528,11 +540,107 @@ public partial class SysDbContext
             configurer.Property(ml => ml.Route)
                 .HasMaxLength(100)
                 .HasComment("消息队列的RouteKey");
-            
-            configurer.HasIndex(ml=>ml.Action).HasDatabaseName("Index_MQAction_Action");
-            configurer.HasIndex(ml=>new {ml.Exchange,ml.QueueName})
+
+            configurer.HasIndex(ml => ml.Action).HasDatabaseName("Index_MQAction_Action");
+            configurer.HasIndex(ml => new { ml.Exchange, ml.QueueName })
                 .HasDatabaseName("Index_MQAction_Exchange_QueueName");
         });
+
+        #endregion
+
+        #region 用户行为消息表迁移
+
+        builder.Entity<UserActionMessage>(configurer =>
+        {
+            configurer.ToTable(nameof(UserActionMessage), t => t.HasComment("用户行为消息"));
+
+            configurer.HasKey(m => m.Id);
+
+            configurer.Property(m => m.Id)
+                .HasColumnType("bigint")
+                .HasComment("消息Id");
+            configurer.Property(m => m.CreateTime)
+                .HasColumnType("datetime")
+                .HasComment("消息传递时间");
+            configurer.Property(m => m.NotificationDetailType)
+                .HasColumnType("int")
+                .HasComment("消息通知详细类型");
+            configurer.Property(m => m.Content)
+                .HasMaxLength(200)
+                .HasComment("内容");
+            configurer.Property(m => m.SenderId)
+                .IsRequired(false)
+                .HasComment("发送者Id");
+            configurer.Property(m => m.SenderName)
+                .HasMaxLength(100)
+                .HasComment("发送者名称");
+            configurer.Property(m => m.SenderAvatar)
+                .HasMaxLength(100)
+                .HasComment("发送者头像");
+            configurer.Property(m => m.ReceiverId)
+                .IsRequired(false)
+                .HasComment("接收者Id");
+            configurer.Property(m => m.IsRead)
+                .HasColumnType("tinyint(1)")
+                .HasComment("是否已读");
+            configurer.Property(m => m.ActionDesc)
+                .HasMaxLength(100)
+                .HasComment("通知内容描述");
+            configurer.Property(m => m.UpdateTime)
+                .HasColumnType("datetime")
+                .HasComment("更新时间");
+
+            configurer.HasIndex(m => m.SenderId).HasDatabaseName("Index_UserActionMessage_SenderId");
+            configurer.HasIndex(m => m.ReceiverId).HasDatabaseName("Index_UserActionMessage_ReceiverId");
+            configurer.HasIndex(m => m.NotificationDetailType)
+                .HasDatabaseName("Index_UserActionMessage_NotificationDetailType");
+        });
+
+        #endregion
+
+        #region 评论消息表迁移
+
+        builder.Entity<CommentMessage>(configurer =>
+        {
+            configurer.ToTable(nameof(CommentMessage), t => t.HasComment("评论消息表"));
+
+            configurer.HasKey(cm => cm.Id);
+            configurer.Property(cm => cm.Id)
+                .HasColumnType("bigint")
+                .HasComment("评论消息Id");
+            configurer.Property(cm => cm.Content)
+                .HasMaxLength(2000)
+                .HasComment("评论内容");
+            configurer.Property(cm => cm.CreateTime)
+                .HasColumnType("datetime")
+                .HasComment("评论时间");
+            configurer.Property(cm => cm.CommentId)
+                .HasColumnType("bigint")
+                .HasComment("被回复的评论Id");
+            configurer.Property(cm => cm.SenderId)
+                .HasColumnType("bigint")
+                .HasComment("发送者Id");
+            configurer.Property(cm => cm.SenderName)
+                .HasMaxLength(100)
+                .HasComment("发送者名称");
+            configurer.Property(cm => cm.SenderAvatar)
+                .HasMaxLength(100)
+                .HasComment("发送者头像");
+            configurer.Property(cm => cm.ReceiverId)
+                .HasColumnType("bigint")
+                .HasComment("接收者Id");
+            configurer.Property(cm => cm.IsRead)
+                .IsRequired()
+                .HasColumnType("tinyint(1)")
+                .HasComment("是否已读");
+            configurer.HasIndex(cm => cm.CommentId)
+                .HasDatabaseName("Index_CommentMessage_CommentId");
+            configurer.HasIndex(cm => cm.SenderId)
+                .HasDatabaseName("Index_CommentMessage_SenderId");
+            configurer.HasIndex(cm => cm.ReceiverId)
+                .HasDatabaseName("Index_CommentMessage_ReceiverId");
+        });
+
         #endregion
     }
 }

@@ -1,4 +1,5 @@
 ﻿using Blog.Shared;
+using Blog.Shared.Functional;
 
 namespace Blog.Domain.ArticleDomain.Entity;
 
@@ -7,6 +8,10 @@ namespace Blog.Domain.ArticleDomain.Entity;
 /// </summary>
 public class ArticleComment : AggregateRoot<long>
 {
+    public ArticleComment()
+    {
+        Id = RandomGenerator.SnowflakeId();
+    }
     /// <summary>
     /// 内容
     /// </summary>
@@ -65,9 +70,7 @@ public class ArticleComment : AggregateRoot<long>
           LikeCount--;
     }
     
-    public ArticleComment(){}
-    
-    public ArticleComment(string articleId)
+    public ArticleComment(string articleId) : this()
     {
         ArticleId = articleId;
         RootId = Constants.EOF;

@@ -2,6 +2,7 @@
 using Blog.Application.Services.Interfaces.ArticleDomain;
 using Blog.Domain.ArticleDomain.DTO;
 using Blog.Domain.ArticleDomain.ValueObjects;
+using Blog.Domain.MessageDomain.Entity;
 using Blog.Shared;
 using Blog.Shared.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -90,7 +91,7 @@ public class ArticleController(IArticleService articleService,
         [FromQuery]bool toCancel)
     {
         var user = GetCurrentUser();
-        await articleService.LikeOrDislikeArticle(articleId, user.UserId, type,toCancel);
+        await articleService.LikeOrDislikeArticle(articleId, user.UserId, type,toCancel,GetMQMsgModel<UserActionMessage>());
     }
     
     [HttpPost]
@@ -115,7 +116,7 @@ public class ArticleController(IArticleService articleService,
     public async Task CollectArticle([FromRoute]string articleId,[FromQuery]bool toCollect)
     {
         var user = GetCurrentUser();
-        await articleService.CollectArticle(articleId, user.UserId, toCollect);
+        await articleService.CollectArticle(articleId, user.UserId, toCollect,GetMQMsgModel<UserActionMessage>());
     }
     
     [HttpPost("{articleId}")]

@@ -1,5 +1,7 @@
 ﻿using Blog.Application.Attributes;
 using Blog.Domain.ArticleDomain.DTO;
+using Blog.Domain.MessageDomain.Entity;
+using Blog.Shared;
 using Blog.Shared.Enums;
 
 namespace Blog.Application.Services.Interfaces.ArticleDomain;

@@ -1,6 +1,8 @@
-﻿namespace Blog.Domian.MessageDomain.Entity;
+﻿using Blog.Shared;
 
-public class HeadMessage
+namespace Blog.Domain.MessageDomain.Entity;
+
+public class HeadMessage : AggregateRoot<string>
 {
     
 }
