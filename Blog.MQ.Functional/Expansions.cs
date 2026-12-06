@@ -113,13 +113,13 @@ public static class Expansions
         return Convert.ToInt32(@enum);
     }
 
-    public static async Task<bool> TransactionAsync(this IFreeSql orm,Func<IRepositoryUnitOfWork,Task> action,Action<Exception>?
+    public static async Task<bool> TransactionAsync(this IFreeSql orm,Func<IRepositoryUnitOfWork,Task> handler,Action<Exception>?
         errorAction = null)
     {
         using var worker = orm.CreateUnitOfWork();
         try
         {
-            await action.Invoke(worker);
+            await handler.Invoke(worker);
             worker.Commit();
             return true;
         }
@@ -134,7 +134,6 @@ public static class Expansions
             return false;
         }
     }
-    
     public static bool IsBaseType(this Type type)
     {
         return type.IsPrimitive || type.IsEnum 

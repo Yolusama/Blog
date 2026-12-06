@@ -76,6 +76,7 @@ public static class ExpansionService
     {
         services.AddScoped<IArticleService, ArticleService>();
         services.AddScoped<INotificationService,NotificationService>();
+        services.AddScoped<IMessageService, MessageService>();
         services.AddSingleton<IMQRequestResultHandler, MQResultHandler>();
     }
 }
