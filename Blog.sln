@@ -14,6 +14,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Blog.EFCoreMigration", "Blo
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Blog.EFCoreMigrationMangement", "Blog.EFCoreMigrationMangement\Blog.EFCoreMigrationMangement.csproj", "{6AEB28C4-1C20-40EC-BA6E-6E4CA4C1C456}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Blog.UnitTest", "Blog.UnitTest\Blog.UnitTest.csproj", "{33FF6988-CDEB-40F7-9F44-9091FB6978BB}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -48,5 +50,9 @@ Global
 		{6AEB28C4-1C20-40EC-BA6E-6E4CA4C1C456}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6AEB28C4-1C20-40EC-BA6E-6E4CA4C1C456}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6AEB28C4-1C20-40EC-BA6E-6E4CA4C1C456}.Release|Any CPU.Build.0 = Release|Any CPU
+		{33FF6988-CDEB-40F7-9F44-9091FB6978BB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{33FF6988-CDEB-40F7-9F44-9091FB6978BB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{33FF6988-CDEB-40F7-9F44-9091FB6978BB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{33FF6988-CDEB-40F7-9F44-9091FB6978BB}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
