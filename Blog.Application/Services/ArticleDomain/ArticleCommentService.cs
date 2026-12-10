@@ -1,12 +1,14 @@
-﻿using System.Net;
+using System.Net;
 using Blog.Application.Attributes;
 using Blog.Application.Services.Interfaces.ArticleDomain;
+using Blog.Application.Services.Interfaces.CommonDomain;
+using Blog.Application.Services.Interfaces.MessageDomain;
 using Blog.Domain.ArticleDomain.DTO;
 using Blog.Domain.ArticleDomain.Entity;
+using Blog.Domain.MessageDomain.DTO;
 using Blog.Domain.MessageDomain.Entity;
 using Blog.Domain.UserDomain.Entity;
 using Blog.Infrastructure.Interfaces;
-using Blog.Infrastructure.WebSocket;
 using Blog.Shared;
 using Blog.Shared.Enums;
 using Blog.Shared.Exceptions;
@@ -20,8 +22,9 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
     IRepository<ArticleCommentOptions,long> articleCommentOptionsRepository,
     IRepository<User,int> userRepository,
     IRepository<Article,string> articleRepository,
+    IMessageService messageService,
     ILogger<ArticleCommentService> logger,
-    ProjectHub hub) : IArticleCommentService
+    IWebSocketService webSocketService) : IArticleCommentService
 {
     public async Task<long> WriteComment(ArticleCommentDTO commentDto)
     {
@@ -43,20 +46,15 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         message.SenderAvatar = user.Avatar;
         message.ReceiverId = article.AuthorId;
         message.Content = comment.Content;
-        await hub.SendMessage(article.AuthorId,message,MessageTransferType.Comment);
+        await webSocketService.SendMessage(article.AuthorId,message,MessageTransferType.Comment);
         return comment.Id;
     }
 
-    public async Task LikeOrDislikeComment(long commentId, LikeOrDislikeEnum type)
+    public async Task LikeOrDislikeComment(long commentId, LikeOrDislikeEnum type,MQMessageModel<UserActionMessage> model)
     {
-        var comment = await articleCommentRepository.NoTracking.Join(
-                userRepository.NoTracking.Where(u => u.Status == (int)UserStatus.Normal),
-                c => c.UserId, u => u.Id, (c, u) => new { Comment = c, User = u })
-            .Where(x => x.Comment.Id == commentId)
-            .Select(x => x.Comment)
-            .FirstOrDefaultAsync();
+        var comment = await articleCommentRepository.NoTracking.FirstOrDefaultAsync(a => a.Id == commentId);
         if (comment == null)
-            throw new ServiceException("评论不存在", (int)HttpStatusCode.NotFound);
+            throw new ServiceException("评论不存在", HttpStatusCode.NotFound.IntValue());
         var commentOptions = await articleCommentOptionsRepository
             .All
             .FirstOrDefaultAsync(c => 
@@ -87,5 +85,19 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
             articleCommentOptionsRepository.Update(commentOptions);
         else 
             await articleCommentOptionsRepository.AddAsync(commentOptions);
+        var articleAuthorId = await articleRepository.NoTracking
+            .Where(a=>a.Id == comment.ArticleId)
+            .Select(a=>a.AuthorId)
+            .FirstOrDefaultAsync();
+        if(articleAuthorId == 0)
+            throw new ServiceException("文章不存在", HttpStatusCode.NotFound.IntValue());
+        await messageService.CreateUserActionMessage(model,new UserActionMessageDTO
+        {
+            NotificationDetailType = type == LikeOrDislikeEnum.Like ? NotificationTypeDetail.CommentLike 
+                : NotificationTypeDetail.CommentDislike,
+            SenderId = comment.UserId,
+            ReceiverId = articleAuthorId,
+            Content = comment.Content
+        });
     }
 }

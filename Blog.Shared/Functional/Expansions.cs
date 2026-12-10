@@ -116,6 +116,38 @@ public static class Expansions
         catch { return; }
     }
 
+    /// <summary>
+    /// 对象转map
+    /// </summary>
+    /// <param name="obj"></param>
+    /// <returns></returns>
+    public static Dictionary<string, object> ToMap<T>(this T obj)
+    {
+        var map = new Dictionary<string, object>();
+        var type = typeof(T);
+        foreach (var property in type.GetProperties().Where(p=>p.CanRead))
+            map[property.Name] = property.GetValue(obj);
+        return map;
+    }
+
+    /// <summary>
+    /// 字典转object
+    /// </summary>
+    /// <param name="map"></param>
+    /// <typeparam name="T"></typeparam>
+    /// <returns></returns>
+    public static T ToObject<T>(this IDictionary<string, object> map)
+    {
+        var instance = Activator.CreateInstance<T>();
+        var properties = typeof(T).GetProperties().AsEnumerable();
+        foreach (var item in map)
+        {
+            var property = properties.FirstOrDefault(p => p.Name == item.Key && p.CanWrite);
+            property?.SetValue(instance,item.Value);
+        }
+        return instance;
+    }
+
     public static BasePageQueryResult<T> ToPagedResult<T>(this IEnumerable<T> result, int page, int pageSize,long total)
     {
          return new BasePageQueryResult<T>

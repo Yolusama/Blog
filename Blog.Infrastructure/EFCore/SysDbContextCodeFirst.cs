@@ -479,7 +479,6 @@ public partial class SysDbContext
                 .HasColumnType("tinyint(1)")
                 .HasComment("是否已读");
             configurer.Property(n => n.SenderId)
-                .IsRequired(false)
                 .HasComment("发送方Id");
             configurer.Property(n => n.ReceiverId)
                 .HasComment("接收方Id");
@@ -569,7 +568,6 @@ public partial class SysDbContext
                 .HasMaxLength(200)
                 .HasComment("内容");
             configurer.Property(m => m.SenderId)
-                .IsRequired(false)
                 .HasComment("发送者Id");
             configurer.Property(m => m.SenderName)
                 .HasMaxLength(100)
@@ -578,7 +576,6 @@ public partial class SysDbContext
                 .HasMaxLength(100)
                 .HasComment("发送者头像");
             configurer.Property(m => m.ReceiverId)
-                .IsRequired(false)
                 .HasComment("接收者Id");
             configurer.Property(m => m.IsRead)
                 .HasColumnType("tinyint(1)")

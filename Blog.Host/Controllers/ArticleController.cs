@@ -107,7 +107,7 @@ public class ArticleController(IArticleService articleService,
     [Authorize]
     public async Task LikeOrDislikeComment([FromRoute] long commentId,[FromQuery] LikeOrDislikeEnum type)
     {
-        await articleCommentService.LikeOrDislikeComment(commentId, type);
+        await articleCommentService.LikeOrDislikeComment(commentId, type,GetMQMsgModel<UserActionMessage>());
     }
     
     [HttpPut("{articleId}")]

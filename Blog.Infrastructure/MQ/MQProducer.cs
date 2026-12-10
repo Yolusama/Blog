@@ -11,7 +11,8 @@ public class MQProducer(IConnection connection) : IMQProducer
 {
     private readonly JsonSerializerOptions _serializerOptions = new()
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DictionaryKeyPolicy = JsonNamingPolicy.CamelCase
     };
     public async Task Produce(string queue, string exchange, string routeKey, MQMessageModel messageModel)
     {

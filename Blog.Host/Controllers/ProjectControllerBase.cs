@@ -23,7 +23,7 @@ public abstract class ProjectControllerBase : ControllerBase
     {
         return new MQMessageModel<T>
         {
-            Data = model,
+            Body = model,
             ProduceTime = DateTime.Now,
             RemoteIPAddr = GetIpAddress(HttpContext) ?? string.Empty
         };

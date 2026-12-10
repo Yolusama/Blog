@@ -1,4 +1,5 @@
-﻿using Blog.Application.Attributes;
+using Blog.Application.Attributes;
+using Blog.Application.Services.Interfaces.CommonDomain;
 using Blog.Application.Services.Interfaces.MessageDomain;
 using Blog.Application.Services.UserDomain.Configuration;
 using Blog.Domain.MessageDomain.DTO;
@@ -11,6 +12,7 @@ using Blog.Shared;
 using Blog.Shared.Enums;
 using Blog.Shared.Exceptions;
 using Blog.Shared.Functional;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace Blog.Application.Services.MessageDomain;
@@ -20,9 +22,10 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
     IRepository<User,int> userRepository,
     RabbitMQConfig config,
     IMQProducer mqProducer,
-    ProjectHub hub) 
+    IWebSocketService webSocketService) 
     : IMessageService
 {
+
     public async Task<BasePageQueryResult<UserActionMessage>> GetUserActionMessage(UserActionMessageQuery query,MQMessageModel messageModel)
     {
         var dbQuery = userActionMessageRepository.NoTracking
@@ -34,7 +37,7 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
         var data = await dbQuery.ToListAsync();
         await mqProducer.Produce(MQActions.MessageQueue, config.ClientProvideName,
             MQActions.MessageCheckUserActionMessage, messageModel);
-        await hub.CheckUserActionMessage(query.UserId, query.NotificationDetailType);
+        await webSocketService.CheckUserActionMessage(query.UserId, query.NotificationDetailType);
         return data.ToPagedResult(query.Page, query.PageSize, total);
     }
 
@@ -49,7 +52,7 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
             m.ReceiverId == dto.ReceiverId && 
             m.SenderId == dto.SenderId && 
             m.NotificationDetailType == dto.NotificationDetailType.IntValue());
-        var exists = message is not null;
+        var exists = message != null;
         if(!exists)
         {
             message = new UserActionMessage
@@ -67,14 +70,13 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
         }
         else
         {
-            message.Content = dto.Content ?? string.Empty;
+            message!.Content = dto.Content ?? string.Empty;
             if (string.IsNullOrWhiteSpace(dto.ActionDesc))
                 message.SetActionDescByType();
             else 
                 message.SetActionDesc(dto.ActionDesc);
         }
-        await userActionMessageRepository.AddAsync(message);
-        messageModel.Data = message;
+        messageModel.Body = message;
         if (!exists)
           await mqProducer.Produce(MQActions.MessageQueue, config.ClientProvideName,
             MQActions.MessageCreateUserActionMessage, messageModel);

@@ -10,5 +10,5 @@ namespace Blog.Application.Services.Interfaces.ArticleDomain;
 public interface IArticleCommentService
 {
     public Task<long> WriteComment(ArticleCommentDTO commentDto);
-    public Task LikeOrDislikeComment(long commentId,LikeOrDislikeEnum type);
+    public Task LikeOrDislikeComment(long commentId,LikeOrDislikeEnum type,MQMessageModel<UserActionMessage> model);
 }

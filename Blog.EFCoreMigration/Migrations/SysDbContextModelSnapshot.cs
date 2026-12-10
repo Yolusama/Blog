@@ -575,6 +575,144 @@ namespace Blog.EFCoreMigration.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Blog.Domain.MessageDomain.Entity.CommentMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasComment("评论消息Id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CommentId")
+                        .HasColumnType("bigint")
+                        .HasComment("被回复的评论Id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)")
+                        .HasComment("评论内容");
+
+                    b.Property<DateTime?>("CreateTime")
+                        .HasColumnType("datetime")
+                        .HasComment("评论时间");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("tinyint(1)")
+                        .HasComment("是否已读");
+
+                    b.Property<long>("ReceiverId")
+                        .HasColumnType("bigint")
+                        .HasComment("接收者Id");
+
+                    b.Property<string>("SenderAvatar")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasComment("发送者头像");
+
+                    b.Property<long>("SenderId")
+                        .HasColumnType("bigint")
+                        .HasComment("发送者Id");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasComment("发送者名称");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommentId")
+                        .HasDatabaseName("Index_CommentMessage_CommentId");
+
+                    b.HasIndex("ReceiverId")
+                        .HasDatabaseName("Index_CommentMessage_ReceiverId");
+
+                    b.HasIndex("SenderId")
+                        .HasDatabaseName("Index_CommentMessage_SenderId");
+
+                    b.ToTable("CommentMessage", null, t =>
+                        {
+                            t.HasComment("评论消息表");
+                        });
+                });
+
+            modelBuilder.Entity("Blog.Domain.MessageDomain.Entity.UserActionMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasComment("消息Id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ActionDesc")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasComment("通知内容描述");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasComment("内容");
+
+                    b.Property<DateTime>("CreateTime")
+                        .HasColumnType("datetime")
+                        .HasComment("消息传递时间");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("tinyint(1)")
+                        .HasComment("是否已读");
+
+                    b.Property<int>("NotificationDetailType")
+                        .HasColumnType("int")
+                        .HasComment("消息通知详细类型");
+
+                    b.Property<int>("ReceiverId")
+                        .HasColumnType("int")
+                        .HasComment("接收者Id");
+
+                    b.Property<string>("SenderAvatar")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasComment("发送者头像");
+
+                    b.Property<int>("SenderId")
+                        .HasColumnType("int")
+                        .HasComment("发送者Id");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasComment("发送者名称");
+
+                    b.Property<DateTime>("UpdateTime")
+                        .HasColumnType("datetime")
+                        .HasComment("更新时间");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NotificationDetailType")
+                        .HasDatabaseName("Index_UserActionMessage_NotificationDetailType");
+
+                    b.HasIndex("ReceiverId")
+                        .HasDatabaseName("Index_UserActionMessage_ReceiverId");
+
+                    b.HasIndex("SenderId")
+                        .HasDatabaseName("Index_UserActionMessage_SenderId");
+
+                    b.ToTable("UserActionMessage", null, t =>
+                        {
+                            t.HasComment("用户行为消息");
+                        });
+                });
+
             modelBuilder.Entity("Blog.Domain.UserDomain.Entity.User", b =>
                 {
                     b.Property<int>("Id")
