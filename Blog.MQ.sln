@@ -8,6 +8,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Blog.MQ.Model", "Blog.MQ.Mo
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MQTest", "MQTest\MQTest.csproj", "{31602B9F-B200-40C2-88ED-014C13FC42C0}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Blog.MQ.UnitTest", "Blog.MQ.UnitTest\Blog.MQ.UnitTest.csproj", "{32CC2384-DB16-4DE7-9479-4715E00A766C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,5 +32,9 @@ Global
 		{31602B9F-B200-40C2-88ED-014C13FC42C0}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{31602B9F-B200-40C2-88ED-014C13FC42C0}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{31602B9F-B200-40C2-88ED-014C13FC42C0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{32CC2384-DB16-4DE7-9479-4715E00A766C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{32CC2384-DB16-4DE7-9479-4715E00A766C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{32CC2384-DB16-4DE7-9479-4715E00A766C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{32CC2384-DB16-4DE7-9479-4715E00A766C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -19,4 +19,8 @@
       <ProjectReference Include="..\Blog.MQ.Functional\Blog.MQ.Functional.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+      <InternalsVisibleTo Include="Blog.MQ.UnitTest" />
+    </ItemGroup>
+
 </Project>
