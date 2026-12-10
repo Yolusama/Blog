@@ -4,11 +4,9 @@ using System.Reflection;
 using System.Text;
 using Blog.MQ.Core.Attributes;
 using Blog.MQ.Core.Request;
-using Blog.MQ.Functional;
 using Blog.MQ.Model.Configuration;
 using Blog.MQ.Model.DTO;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
@@ -21,10 +19,7 @@ public class MQConsumer(ILogger<MQConsumer> logger,
     RabbitMQConfig config,
     IServiceProvider services) : IDisposable
 {
-    private const int MaxRetryCount = 10;
-    private const string RetryCountHeader = "x-retry-count";
     private const ushort DefaultPrefetchCount = 10;
-    const string Controller = nameof(Controller);
     private readonly SemaphoreSlim _consumeGate = new(1, 1);
     private readonly HashSet<string> _consumingQueues = [];
     private readonly ConcurrentDictionary<string,MethodInfo> _routeHandlers = [];
@@ -49,22 +44,14 @@ public class MQConsumer(ILogger<MQConsumer> logger,
         foreach (var controllerType in controllerTypes)
         {
             var controllerAttr = controllerType.GetCustomAttribute<MQControllerAttribute>();
-            var typeName = controllerType.Name;
-            var pattern = string.IsNullOrEmpty(controllerAttr.Pattern) 
-                ? (typeName.EndsWith(Controller) ? typeName.Substring(0, typeName.Length - Controller.Length) : typeName)
-                : controllerAttr.Pattern;
-            var queue = string.IsNullOrEmpty(controllerAttr.QueueName)
-                ? (typeName.EndsWith(Controller)
-                    ? typeName.Substring(0, typeName.Length - Controller.Length)
-                    : typeName)
-                : controllerAttr.QueueName;
+            var pattern = MQRouting.ResolvePattern(controllerType, controllerAttr);
+            var queue = MQRouting.ResolveQueue(controllerType, controllerAttr);
             var actions = controllerType.GetMethods()
                 .Where(m => m.GetCustomAttribute<MQActionAttribute>() != null);
             foreach (var action in actions)
             {
                 var actionAttr = action.GetCustomAttribute<MQActionAttribute>();
-                var routeKey = !string.IsNullOrEmpty(actionAttr?.Route) ? actionAttr.Route : action.Name;
-                var route = $"{pattern}.{routeKey}";
+                var route = MQRouting.ResolveRouteKey(pattern, action, actionAttr);
                 if(_routeHandlers.TryAdd(route,action))
                     await DeclareMessageHandler(queue,
                         config.ClientProvideName, route);
@@ -139,23 +126,17 @@ public class MQConsumer(ILogger<MQConsumer> logger,
         {
             if (_routeHandlers.TryGetValue(route, out var method))
             {
-                var type = method.DeclaringType;
+                var type = method.DeclaringType!;
                 var controller = HandleDependencies(type);
-                var controllerTypeName = type.Name;
-                var controllerAttr = type.GetCustomAttribute<MQControllerAttribute>();
-                var queue = string.IsNullOrEmpty(controllerAttr.QueueName)
-                    ? (controllerTypeName.EndsWith(Controller)
-                        ? controllerTypeName.Substring(0, controllerTypeName.Length - Controller.Length)
-                        : controllerTypeName)
-                    : controllerAttr.QueueName;
-                context.QueueName = queue;
+                context.QueueName = MQRouting.ResolveQueue(type);
                 if (type.IsDefined(typeof(MQNoAuditLogAttribute)) 
                     || method.IsDefined(typeof(MQNoAuditLogAttribute)))
                     needLog = false;
                 var controllerBase = (MQControllerBase)controller;
                 var parameters = method.GetParameters();
                 var values = new object[parameters.Length];
-                var model = JsonConvert.DeserializeObject<MQMessageModel>(bodyStr, _serializerSettings);
+                var model = JsonConvert.DeserializeObject<MQMessageModel>(bodyStr, _serializerSettings)
+                            ?? throw new InvalidOperationException("消息体无法解析为消息信封。");
                 context.RemoteIPAddr = model.RemoteIPAddr;
                 context.ExecuteTime = model.ProduceTime;
                 context.Action = method.Name;
@@ -163,15 +144,8 @@ public class MQConsumer(ILogger<MQConsumer> logger,
                 controllerBase.Context = context;
                 if (values.Length > 0)
                 {
-                    parametersJson = JsonConvert.SerializeObject(model.Data);
-                    var body = (JObject)JsonConvert.DeserializeObject(parametersJson,
-                        _serializerSettings);
-                    var serializer = JsonSerializer.Create(_serializerSettings);
-                    for (int i = 0; i < parameters.Length; i++)
-                    {
-                        var jToken = body[parameters[i].Name];
-                        values[i] = jToken?.ToObject(parameters[i].ParameterType, serializer);
-                    }
+                    parametersJson = MQParameterBinder.SerializeParameters(model, _serializerSettings);
+                    values = MQParameterBinder.Bind(model, parameters, _serializerSettings);
                 }
 
                 var result = Invoke(route, method, controllerBase, values);
@@ -208,8 +182,8 @@ public class MQConsumer(ILogger<MQConsumer> logger,
             return false;
         }
 
-        var retryCount = GetRetryCount(ea.BasicProperties);
-        if (retryCount >= MaxRetryCount)
+        var retryCount = MQRetryPolicy.GetRetryCount(ea.BasicProperties.Headers);
+        if (retryCount >= MQRetryPolicy.MaxRetryCount)
         {
             var body = Encoding.UTF8.GetString(ea.Body.Span);
             if (body.Length > 1024)
@@ -219,7 +193,7 @@ public class MQConsumer(ILogger<MQConsumer> logger,
 
             logger.LogError(exception,
                 "消息处理失败且已达到最大重试次数 {MaxRetryCount}，丢弃该消息。交换机: {Exchange}，路由键: {Route}，消息内容: {Body}",
-                MaxRetryCount, ea.Exchange, ea.RoutingKey, body);
+                MQRetryPolicy.MaxRetryCount, ea.Exchange, ea.RoutingKey, body);
             try
             {
                 await _channel.BasicNackAsync(ea.DeliveryTag, false, requeue: false);
@@ -235,14 +209,14 @@ public class MQConsumer(ILogger<MQConsumer> logger,
         var nextRetryCount = retryCount + 1;
         logger.LogWarning(exception,
             "消息处理失败，第 {RetryCount}/{MaxRetryCount} 次重试。路由键: {Route}",
-            nextRetryCount, MaxRetryCount, ea.RoutingKey);
+            nextRetryCount, MQRetryPolicy.MaxRetryCount, ea.RoutingKey);
 
         try
         {
             var headers = ea.BasicProperties.Headers is null
                 ? new Dictionary<string, object?>()
                 : new Dictionary<string, object?>(ea.BasicProperties.Headers);
-            headers[RetryCountHeader] = nextRetryCount;
+            headers[MQRetryPolicy.RetryCountHeader] = nextRetryCount;
 
             var properties = new BasicProperties(ea.BasicProperties)
             {
@@ -269,23 +243,6 @@ public class MQConsumer(ILogger<MQConsumer> logger,
 
             return false;
         }
-    }
-
-    private static int GetRetryCount(IReadOnlyBasicProperties properties)
-    {
-        if (properties.Headers is null || !properties.Headers.TryGetValue(RetryCountHeader, out var value))
-        {
-            return 0;
-        }
-
-        return value switch
-        {
-            byte[] bytes when int.TryParse(Encoding.UTF8.GetString(bytes), out var parsed) => parsed,
-            int intValue => intValue,
-            long longValue => (int)longValue,
-            string stringValue when int.TryParse(stringValue, out var parsed) => parsed,
-            _ => 0
-        };
     }
 
     private object HandleDependencies(Type controllerType)

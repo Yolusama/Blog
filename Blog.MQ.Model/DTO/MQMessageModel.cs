@@ -1,8 +1,12 @@
-﻿namespace Blog.MQ.Model.DTO;
+﻿using Newtonsoft.Json;
 
-public class MQMessageModel
+namespace Blog.MQ.Model.DTO;
+
+[JsonObject(MemberSerialization.OptIn)]
+public class MQMessageModel : MessageParameters
 {
+    [JsonProperty]
     public DateTime ProduceTime { get; set; }
+    [JsonProperty]
     public string RemoteIPAddr{ get; set; }
-    public object Data { get; set; }
 }

@@ -47,7 +47,7 @@ class Program
             ProduceTime = DateTime.Now,
             RemoteIPAddr = "127.0.0.1",
             //Data = new {Message = Guid.NewGuid().ToString()}
-            Data = new{ 
+            Body = new{ 
                 Model = new TestA
             {
                 A = Random.Shared.Next(),
