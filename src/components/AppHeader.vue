@@ -84,17 +84,20 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { getSource } from '../modules/Request.ts';
 import { Route } from '../modules/Route.ts';
 import stateStorage from '../modules/StateStorage.ts';
 import type { User } from '../api/user.ts';
-import { GetUnreadMessageCount, MessageType, MessageTypeLabels } from '../api/message.ts';
+import { MessageType, MessageTypeLabels } from '../api/message.ts';
+import { CheckNotifications, GetUnreadNotificationCount } from '../modules/Notification.ts';
+import { subscribeNotification } from '../modules/NotificationHub.ts';
 
 /**
  * 站点顶部导航：Logo 回首页、关键字搜索并跳转搜索页、用户卡片与创作入口。
+ * 同时通过 SignalR 订阅 ReceiveMessage 推送，实时刷新未读消息角标。
  * initialKeyword 用于在搜索页回显当前搜索词。
  */
 const props = withDefaults(defineProps<{
@@ -140,21 +143,35 @@ const messageMenus = [
 ];
 
 let contentRequestId = 0;
+let unsubscribeNotification: (() => void) | null = null;
+let checkingNotifications = false;
 
 onMounted(() => {
     const storedUser = stateStorage.get<User>('User');
     if (storedUser) {
         user.value = storedUser;
     }
-    loadUnreadMessageCount();
+    loadUnreadNotificationCount();
+    // 未登录时不建立 Hub 连接：/ws-hub 需要 JWT 中的用户身份
+    if (user.value.userId) {
+        unsubscribeNotification = subscribeNotification(() => {
+            void loadUnreadNotificationCount();
+        });
+    }
 });
 
-async function loadUnreadMessageCount() {
-    if (!user.value.userId) {
+onUnmounted(() => {
+    unsubscribeNotification?.();
+    unsubscribeNotification = null;
+});
+
+async function loadUnreadNotificationCount() {
+    const userId = user.value.userId;
+    if (!userId) {
         return;
     }
     try {
-        const res = await GetUnreadMessageCount();
+        const res = await GetUnreadNotificationCount(userId);
         if (res.success) {
             unreadMessageCount.value = Number(res.data) || 0;
         }
@@ -164,7 +181,26 @@ async function loadUnreadMessageCount() {
 }
 
 function openMessages() {
-    router.push('/notification').catch(() => undefined);
+    void markNotificationsChecked();
+    router.push('/notification').catch(() => {});
+}
+
+async function markNotificationsChecked() {
+    const userId = user.value.userId;
+    if (!userId || checkingNotifications) {
+        return;
+    }
+    checkingNotifications = true;
+    try {
+        const res = await CheckNotifications(userId);
+        if (res.success) {
+            unreadMessageCount.value = 0;
+        }
+    } catch {
+        // 标记已读失败时保留角标，下次点击或推送会重新同步
+    } finally {
+        checkingNotifications = false;
+    }
 }
 
 function openMessageCategory(type: MessageType | null) {
