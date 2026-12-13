@@ -43,9 +43,9 @@ public class NotificationService(
             .ToListAsync();
     }
 
-    public async Task CheckNotifications(string userId, NotificationType type)
+    public async Task CheckNotifications(int userId, NotificationType type)
     {
-       await notificationRepository.DbSet.Where(n => n.ReceiverId == int.Parse(userId) && n.Type == type.IntValue())
+       await notificationRepository.DbSet.Where(n => n.ReceiverId == userId && n.Type == type.IntValue())
             .Where(n => !n.IsRead)
             .ExecuteUpdateAsync(setter=>setter.SetProperty(n => n.IsRead, true));
     }

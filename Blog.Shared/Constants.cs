@@ -21,12 +21,14 @@ public static class Constants
     public const string StaticFiles = nameof(StaticFiles);
     public const string StaticFilesRequestPath = StaticFiles + ":RequestPath";
     public const string StaticFilesStorePath = StaticFiles + ":BasePath";
+    public const string CorsAllowedOrigins = "Cors:AllowedOrigins";
     public const string HubPathKey = "HubPath";
     public const string Untitled = "未命名";
     public const int UserMaxDraftCount = 5;
     public const int ArticleRankingMaxCount = 10;
     public const int Week = 7;
     public const int HalfMonth = 15;
+    public const string WSTokenHeader = "access_token";
 
     public static string[] ImageExtensions { get; } =
     [

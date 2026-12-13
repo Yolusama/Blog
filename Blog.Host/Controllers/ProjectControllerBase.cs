@@ -19,10 +19,26 @@ public abstract class ProjectControllerBase : ControllerBase
         return jwtService.Parse<UserJwtInfo>(token);
     }
 
-    protected MQMessageModel<T> GetMQMsgModel<T>(T? model = default(T))
+    protected MQMessageModel<T> GetMQMsgModel<T>(T model)
+    {
+        return GetMQMsgModel(model);
+    }
+    
+    protected MQMessageModel GetMQMsgModel(ValueTuple<string,object>[] query)
+    {
+        return GetMQMsgModel<object>(null, query);
+    }
+    
+    protected MQMessageModel GetMQMsgModel(ValueTuple<string,object> query)
+    {
+        return GetMQMsgModel<object>(null, query);
+    }
+    
+    protected MQMessageModel<T> GetMQMsgModel<T>(T? model = default(T),params ValueTuple<string,object>[] query)
     {
         return new MQMessageModel<T>
         {
+            Query = query.ToDictionary(e=>e.Item1,e=>e.Item2),
             Body = model,
             ProduceTime = DateTime.Now,
             RemoteIPAddr = GetIpAddress(HttpContext) ?? string.Empty

@@ -38,11 +38,14 @@ await builder.Services.AddRabbitMQ(builder.Configuration);
 
 builder.Services.AddCors(options =>
 {
+    var origins = builder.Configuration.GetSection(Constants.CorsAllowedOrigins)
+        .Get<string[]>();
     options.AddDefaultPolicy(policy =>
     {
-        policy.AllowAnyOrigin()
+        policy.WithOrigins(origins)
             .AllowAnyMethod()
-            .AllowAnyHeader();
+            .AllowAnyHeader()
+            .AllowCredentials();
     });
 });
 

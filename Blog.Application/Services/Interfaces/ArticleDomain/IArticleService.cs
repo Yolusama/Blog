@@ -14,7 +14,7 @@ public interface IArticleService
     public Task<ArticleSaveVO> SaveArticle(ArticleSaveModel article);
     public Task<BasePageQueryResult<UserArticleVO>> GetUserArticles(UserArticleQuery query);
     public Task<BasePageQueryResult<ArticleSearchVO>> SearchArticles(ArticleQuery query);
-    public Task<BasePageQueryResult<RecentArticleVO>> GetRecentArticles(BasePageQuery query);
+    public Task<BasePageQueryResult<RecentArticleVO>> GetRecentArticles(BasePageQuery query,int userId);
     public Task<ArticleSaveModel> GetArticleContent(string articleId);
     public Task<ArticleDetailVO> GetArticleDetail(string articleId,int userId);
     public Task<ArticleRankingVO> GetArticleRanking();

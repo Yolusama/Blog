@@ -3,6 +3,7 @@ using System.Net;
 using System.Runtime.Serialization;
 using Blog.Application.Attributes;
 using Blog.Application.Services.Interfaces.ArticleDomain;
+using Blog.Application.Services.Interfaces.CommonDomain;
 using Blog.Application.Services.Interfaces.MessageDomain;
 using Blog.Application.Services.UserDomain.Configuration;
 using Blog.Domain.ArticleDomain.Entity;
@@ -24,18 +25,20 @@ using Microsoft.EntityFrameworkCore;
 namespace Blog.Application.Services.ArticleDomain;
 
 [ServiceInjection]
-public class ArticleService(ILogger<ArticleService> logger,
+public class ArticleService(
+    ILogger<ArticleService> logger,
     IConfiguration configuration,
     IArticleSourceHandler articleSourceHandler,
     RabbitMQConfig rabbitMqConfig,
     IMQProducer mqProducer,
     IMessageService messageService,
-    IRepository<Article,string> articleRepository,
-    IRepository<ArticleSource,long> articleSourceRepository,
-    IRepository<ArticleOptions,long> articleOptionsRepository,
-    IRepository<ArticleComment,long> articleCommentRepository,
-    IRepository<User,int> userRepository,
-    IRepository<UserOptions,string> userOptionsRepository) : IArticleService
+    IWebSocketService webSocketService,
+    IRepository<Article, string> articleRepository,
+    IRepository<ArticleSource, long> articleSourceRepository,
+    IRepository<ArticleOptions, long> articleOptionsRepository,
+    IRepository<ArticleComment, long> articleCommentRepository,
+    IRepository<User, int> userRepository,
+    IRepository<UserOptions, string> userOptionsRepository) : IArticleService
 {
     public async Task<ArticleSaveVO> SaveArticle(ArticleSaveModel model)
     {
@@ -50,20 +53,22 @@ public class ArticleService(ILogger<ArticleService> logger,
             model.ArticleId = article.Id;
             if (string.IsNullOrEmpty(model.Title))
             {
-                var draftCount =await articleRepository.NoTracking.Where(a=>!a.IsDeleted && a.IsDraft)
-                    .Where(a=>a.AuthorId == model.UserId)
+                var draftCount = await articleRepository.NoTracking.Where(a => !a.IsDeleted && a.IsDraft)
+                    .Where(a => a.AuthorId == model.UserId)
                     .CountAsync();
                 if (draftCount >= Constants.UserMaxDraftCount)
-                    throw new ServiceException("用户最多拥有五份草稿！",411);
+                    throw new ServiceException("用户最多拥有五份草稿！", 411);
                 model.Title = Constants.Untitled;
             }
+
             model.ShallowCopy(article);
             await articleRepository.AddAsync(article);
         }
         else
         {
             if (string.IsNullOrEmpty(model.Title)) throw new ServiceException("请输入标题!");
-            if(!article.IsDraft && article.PublishStatus == ArticlePublishStatus.Published.IntValue()) throw new ServiceException("无法再保存已发布的文章");
+            if (!article.IsDraft && article.PublishStatus == ArticlePublishStatus.Published.IntValue())
+                throw new ServiceException("无法再保存已发布的文章");
             // 保存前先取出原内容，用于对比 Markdown 中的内嵌资源
             var originalContent = model.ArticleOriginalContent;
             if (string.IsNullOrEmpty(originalContent))
@@ -73,7 +78,8 @@ public class ArticleService(ILogger<ArticleService> logger,
                 {
                     try
                     {
-                        originalContent = await articleSourceHandler.ReadArticleContent(originalFileName, article.AuthorId);
+                        originalContent =
+                            await articleSourceHandler.ReadArticleContent(originalFileName, article.AuthorId);
                     }
                     catch (FileNotFoundException)
                     {
@@ -101,6 +107,7 @@ public class ArticleService(ILogger<ArticleService> logger,
             }
             else throw new ServiceException("No Changes", 201);
         }
+
         return new ArticleSaveVO { ArticleId = article.Id, Content = article.Content };
     }
 
@@ -110,13 +117,14 @@ public class ArticleService(ILogger<ArticleService> logger,
             .GroupBy(ac => ac.ArticleId)
             .Select(g => new { ArticleId = g.Key, ArticleCount = g.Count() });
         var dbQuery = articleRepository.NoTracking
-            .WhereIf(query.IsDeleted.HasValue,a=>a.IsDeleted == query.IsDeleted)
-            .WhereIf(query.IsDraft.HasValue,a=>a.IsDraft == query.IsDraft)
+            .WhereIf(query.IsDeleted.HasValue, a => a.IsDeleted == query.IsDeleted)
+            .WhereIf(query.IsDraft.HasValue, a => a.IsDraft == query.IsDraft)
             .WhereIf(query.PublishStatus.HasValue, a => a.PublishStatus == query.PublishStatus)
             .Join(userRepository.NoTracking.Where(e => e.Status == UserStatus.Normal.IntValue()),
                 a => a.AuthorId, u => u.Id, (a, u) => new { Article = a, User = u })
-            .GroupJoin(articleCommentQuery,e=>e.Article.Id,ac=>ac.ArticleId,(e,ac)=>new {e.Article,e.User,Comments = ac})
-            .SelectMany(e=>e.Comments.DefaultIfEmpty(),(e,ac)=>new {e.Article,e.User,Comment=ac})
+            .GroupJoin(articleCommentQuery, e => e.Article.Id, ac => ac.ArticleId,
+                (e, ac) => new { e.Article, e.User, Comments = ac })
+            .SelectMany(e => e.Comments.DefaultIfEmpty(), (e, ac) => new { e.Article, e.User, Comment = ac })
             .WhereIf(!string.IsNullOrEmpty(query.Search), x =>
                 x.Article.Title.Contains(query.Search) || x.Article.Abstract.Contains(query.Search)
                                                        || x.User.Nickname.Contains(query.Search))
@@ -143,7 +151,7 @@ public class ArticleService(ILogger<ArticleService> logger,
                 Cover = x.Article.Cover,
                 SaveWhenInit = x.Article.SavedWhenInit
             });
-    
+
         var articles = await dbQuery.ToListAsync();
         return articles.ToPagedResult(query.Page, query.PageSize, total);
     }
@@ -157,23 +165,23 @@ public class ArticleService(ILogger<ArticleService> logger,
                 && a.PublishStatus == ArticlePublishStatus.Published.IntValue())
             .Join(userRepository.NoTracking.Where(e => e.Status == UserStatus.Normal.IntValue()),
                 a => a.AuthorId, u => u.Id, (a, u) => new { Article = a, User = u })
-            .GroupJoin(articleCommentQuery,e=>e.Article.Id,ac=>ac.ArticleId,(e,ac)=>
-                new{e.Article,e.User,Comments = ac})
-            .SelectMany(e=>e.Comments.DefaultIfEmpty(),(e,ac)=>new
+            .GroupJoin(articleCommentQuery, e => e.Article.Id, ac => ac.ArticleId, (e, ac) =>
+                new { e.Article, e.User, Comments = ac })
+            .SelectMany(e => e.Comments.DefaultIfEmpty(), (e, ac) => new
             {
-                e.Article,e.User,Comment=ac
+                e.Article, e.User, Comment = ac
             })
-            .GroupJoin(articleOptionsRepository.NoTracking,e=>e.Article.Id,ao=>ao.ArticleId,(e,ao)=>new
+            .GroupJoin(articleOptionsRepository.NoTracking, e => e.Article.Id, ao => ao.ArticleId, (e, ao) => new
             {
-                e.Article,e.User,e.Comment,ArticleOptions=ao
+                e.Article, e.User, e.Comment, ArticleOptions = ao
             })
-            .SelectMany(e=>e.ArticleOptions.DefaultIfEmpty(),(e,ao)=>new
+            .SelectMany(e => e.ArticleOptions.DefaultIfEmpty(), (e, ao) => new
             {
-                e.Article,e.User,e.Comment,ArticleOptions=ao
+                e.Article, e.User, e.Comment, ArticleOptions = ao
             })
             .Count(out var total)
             .OrderByDescending(x => x.Article.ViewCount)
-            .ThenBy(x=>x.Article.LikeCount)
+            .ThenBy(x => x.Article.LikeCount)
             .Page(query.Page, query.PageSize)
             .Select(x => new ArticleSearchVO
             {
@@ -197,25 +205,29 @@ public class ArticleService(ILogger<ArticleService> logger,
         return articles.ToPagedResult(query.Page, query.PageSize, total);
     }
 
-    public async Task<BasePageQueryResult<RecentArticleVO>> GetRecentArticles(BasePageQuery query)
+    public async Task<BasePageQueryResult<RecentArticleVO>> GetRecentArticles(BasePageQuery query, int userId)
     {
         var articleCommentQuery = articleCommentRepository.NoTracking
             .GroupBy(ac => ac.ArticleId)
             .Select(g => new { ArticleId = g.Key, ArticleCount = g.Count() });
+        var articleOptionsQuery = articleOptionsRepository.NoTracking
+            .Join(userRepository.NoTracking.Where(u => u.Status == UserStatus.Normal.IntValue() && u.Id == userId),
+                a => a.UserId, u => u.Id, (a, u) => a);
         var articles = await articleRepository.NoTracking.Where(a => !a.IsDeleted && !a.IsDraft
                 && a.PublishStatus == ArticlePublishStatus.Published.IntValue())
             .Join(userRepository.NoTracking.Where(e => e.Status == UserStatus.Normal.IntValue()),
                 a => a.AuthorId, u => u.Id, (a, u) => new { Article = a, User = u })
-            .GroupJoin(articleCommentQuery,e=>e.Article.Id,ac=>ac.ArticleId,(e,ac)=>
-                new{e.Article,e.User,Comments = ac})
-            .SelectMany(e=>e.Comments.DefaultIfEmpty(),(e,ac)=>new{e.Article,e.User,Comment=ac})
-            .GroupJoin(articleOptionsRepository.NoTracking,e=>e.Article.Id,ao=>ao.ArticleId,(e,ao)=>new
+            .GroupJoin(articleCommentQuery, e => e.Article.Id, ac => ac.ArticleId, (e, ac) =>
+                new { e.Article, e.User, Comments = ac })
+            .SelectMany(e => e.Comments.DefaultIfEmpty(), (e, ac) => new { e.Article, e.User, Comment = ac })
+            .GroupJoin(articleOptionsQuery, e => e.Article.Id,
+                ao => ao.ArticleId, (e, ao) => new
+                {
+                    e.Article, e.User, e.Comment, ArticleOptions = ao
+                })
+            .SelectMany(e => e.ArticleOptions.DefaultIfEmpty(), (e, ao) => new
             {
-                e.Article,e.User,e.Comment,ArticleOptions=ao
-            })
-            .SelectMany(e=>e.ArticleOptions.DefaultIfEmpty(),(e,ao)=>new
-            {
-                e.Article,e.User,e.Comment,ArticleOptions = ao
+                e.Article, e.User, e.Comment, ArticleOptions = ao
             })
             .Count(out var total)
             .OrderByDescending(x => x.Article.PublishTime)
@@ -247,10 +259,10 @@ public class ArticleService(ILogger<ArticleService> logger,
     public async Task<ArticleSaveModel> GetArticleContent(string articleId)
     {
         var article = await articleRepository.NoTracking
-            .Where(a=>a.Id == articleId && !a.IsDeleted)
+            .Where(a => a.Id == articleId && !a.IsDeleted)
             .SingleOrDefaultAsync();
         if (article == null)
-            throw new ServiceException("文章已不存在",404);
+            throw new ServiceException("文章已不存在", 404);
         var model = new ArticleSaveModel();
         model.ArticleId = article.Id;
         if (!string.IsNullOrEmpty(article.Content))
@@ -259,10 +271,8 @@ public class ArticleService(ILogger<ArticleService> logger,
             // 原内容用作下次保存时比较内嵌资源的基线
             model.ArticleOriginalContent = model.ArticleTrueContent;
         }
-        article.ShallowCopy(model, (src, dest) =>
-        {
-            dest.UserId = src.AuthorId;
-        });
+
+        article.ShallowCopy(model, (src, dest) => { dest.UserId = src.AuthorId; });
         return model;
     }
 
@@ -318,78 +328,81 @@ public class ArticleService(ILogger<ArticleService> logger,
             detail.Disliked = options.DisLiked;
             detail.Collected = options.HasCollected;
         }
+
         var userOption = await userOptionsRepository.NoTracking
             .FirstOrDefaultAsync(o => o.UserId == userId && o.ObjectId == article.AuthorId);
-        if(userOption != null)
-           detail.IsAuthorFollowing = userOption.IsFollowing;
-        
+        if (userOption != null)
+            detail.IsAuthorFollowing = userOption.IsFollowing;
+
         return detail;
     }
 
     public async Task<ArticleRankingVO> GetArticleRanking()
-    { 
-       var ranking = new ArticleRankingVO();
-       Expression<Func<Article, bool>> filter = a => !a.IsDraft && !a.IsDeleted;
-       var dailyRankingContents = await articleRepository
-           .NoTracking
-           .Where(a=>a.PublishTime.Value.Date == DateTime.Today)
-           .Where(filter)
-           .OrderByDescending(x=>x.ViewCount)
-           .Take(Constants.ArticleRankingMaxCount)
-           .Select(a=> new ArticleRankingVO.ArticleRankingContent
-           {
-               ArticleId = a.Id,
-               ArticleTitle = a.Title
-           })
-           .ToListAsync();
-       ranking.SetDaily(dailyRankingContents);
-       var weeklyRankingContents = await articleRepository
-           .NoTracking
-           .Where(a=>a.PublishTime.Value.Date >= DateTime.Today.AddDays(-1*Constants.Week) && a.PublishTime.Value.Date <= DateTime.Today)
-           .Where(filter)
-           .OrderByDescending(x=>x.ViewCount)
-           .Take(Constants.ArticleRankingMaxCount)
-           .Select(a=> new ArticleRankingVO.ArticleRankingContent
-           {
-               ArticleId = a.Id,
-               ArticleTitle = a.Title
-           })
-           .ToListAsync();
-       ranking.SetWeekly(weeklyRankingContents);
-       var halfMonthlyRankingContents = await articleRepository
-           .NoTracking
-           .Where(a=>a.PublishTime.Value.Date >= DateTime.Today.AddDays(-1*Constants.HalfMonth) && a.PublishTime.Value.Date <= DateTime.Today)
-           .Where(filter)
-           .OrderByDescending(x=>x.ViewCount)
-           .Take(Constants.ArticleRankingMaxCount)
-           .Select(a=> new ArticleRankingVO.ArticleRankingContent
-           {
-               ArticleId = a.Id,
-               ArticleTitle = a.Title
-           })
-           .ToListAsync();
-       ranking.SetHalfMonthly(halfMonthlyRankingContents);
-       return ranking;
+    {
+        var ranking = new ArticleRankingVO();
+        Expression<Func<Article, bool>> filter = a => !a.IsDraft && !a.IsDeleted;
+        var dailyRankingContents = await articleRepository
+            .NoTracking
+            .Where(a => a.PublishTime.Value.Date == DateTime.Today)
+            .Where(filter)
+            .OrderByDescending(x => x.ViewCount)
+            .Take(Constants.ArticleRankingMaxCount)
+            .Select(a => new ArticleRankingVO.ArticleRankingContent
+            {
+                ArticleId = a.Id,
+                ArticleTitle = a.Title
+            })
+            .ToListAsync();
+        ranking.SetDaily(dailyRankingContents);
+        var weeklyRankingContents = await articleRepository
+            .NoTracking
+            .Where(a => a.PublishTime.Value.Date >= DateTime.Today.AddDays(-1 * Constants.Week) &&
+                        a.PublishTime.Value.Date <= DateTime.Today)
+            .Where(filter)
+            .OrderByDescending(x => x.ViewCount)
+            .Take(Constants.ArticleRankingMaxCount)
+            .Select(a => new ArticleRankingVO.ArticleRankingContent
+            {
+                ArticleId = a.Id,
+                ArticleTitle = a.Title
+            })
+            .ToListAsync();
+        ranking.SetWeekly(weeklyRankingContents);
+        var halfMonthlyRankingContents = await articleRepository
+            .NoTracking
+            .Where(a => a.PublishTime.Value.Date >= DateTime.Today.AddDays(-1 * Constants.HalfMonth) &&
+                        a.PublishTime.Value.Date <= DateTime.Today)
+            .Where(filter)
+            .OrderByDescending(x => x.ViewCount)
+            .Take(Constants.ArticleRankingMaxCount)
+            .Select(a => new ArticleRankingVO.ArticleRankingContent
+            {
+                ArticleId = a.Id,
+                ArticleTitle = a.Title
+            })
+            .ToListAsync();
+        ranking.SetHalfMonthly(halfMonthlyRankingContents);
+        return ranking;
     }
 
     public async Task RecoverArticle(string articleId)
     {
-        var article = await articleRepository.All.FirstOrDefaultAsync(a=>a.Id == articleId);
-        if(article == null)
-            throw new ServiceException("文章已不存在",(int)HttpStatusCode.NotFound);
+        var article = await articleRepository.All.FirstOrDefaultAsync(a => a.Id == articleId);
+        if (article == null)
+            throw new ServiceException("文章已不存在", (int)HttpStatusCode.NotFound);
         article.IsDeleted = true;
         article.UpdateTime = DateTime.Now;
     }
 
-    public async Task RemoveArticle(string articleId,bool trueDelete = false)
+    public async Task RemoveArticle(string articleId, bool trueDelete = false)
     {
-        var article =await articleRepository.All.FirstOrDefaultAsync(a => a.Id == articleId);
+        var article = await articleRepository.All.FirstOrDefaultAsync(a => a.Id == articleId);
         if (article == null)
             throw new ServiceException("文章已不存在", 404);
         if ((article.IsDraft && article.SavedWhenInit) || trueDelete)
         {
             await RemoveArticleAllContent(article);
-            if(!string.IsNullOrEmpty(article.Content))
+            if (!string.IsNullOrEmpty(article.Content))
             {
                 await articleSourceHandler.RemoveArticleFile(article.Content, article.AuthorId);
                 if (article.Cover != Constants.DefaultArticleCover)
@@ -423,14 +436,16 @@ public class ArticleService(ILogger<ArticleService> logger,
         }
     }
 
-    public async Task LikeOrDislikeArticle(string articleId, int userId, LikeOrDislikeEnum type,bool toCancel,MQMessageModel<UserActionMessage> messageModel)
+    public async Task LikeOrDislikeArticle(string articleId, int userId, LikeOrDislikeEnum type, bool toCancel,
+        MQMessageModel<UserActionMessage> messageModel)
     {
         var articleOptions = await articleOptionsRepository.All
             .FirstOrDefaultAsync(a => a.ArticleId == articleId && a.UserId == userId);
         if (articleOptions == null)
             throw new ServiceException("错误，相关操作内容缺失");
-        var article =await articleRepository.All.FirstOrDefaultAsync(a => a.Id == articleId && !a.IsDeleted && !a.IsDraft);
-        if(article == null)
+        var article =
+            await articleRepository.All.FirstOrDefaultAsync(a => a.Id == articleId && !a.IsDeleted && !a.IsDraft);
+        if (article == null)
             throw new ServiceException("文章不存在");
         switch (type)
         {
@@ -446,6 +461,7 @@ public class ArticleService(ILogger<ArticleService> logger,
                     articleOptions.Liked = false;
                     article.CancelLike();
                 }
+
                 break;
             case LikeOrDislikeEnum.Dislike:
                 if (!toCancel)
@@ -459,44 +475,55 @@ public class ArticleService(ILogger<ArticleService> logger,
                     article.CancelLike();
                     articleOptions.DisLiked = false;
                 }
+
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(type), type, null);
         }
-        
-        await messageService.CreateUserActionMessage(messageModel,new UserActionMessageDTO
+
+        if (userId != article.AuthorId)
         {
-            NotificationDetailType = type == LikeOrDislikeEnum.Like ? NotificationTypeDetail.Like : NotificationTypeDetail.Dislike,
-            SenderId = userId,
-            ReceiverId = article.AuthorId,
-        });
+            await messageService.CreateUserActionMessage(messageModel, new UserActionMessageDTO
+            {
+                NotificationDetailType = type == LikeOrDislikeEnum.Like
+                    ? NotificationTypeDetail.Like
+                    : NotificationTypeDetail.Dislike,
+                SenderId = userId,
+                ReceiverId = article.AuthorId,
+            });
+            await webSocketService.NotifyNewNotification(article.AuthorId);
+        }
         articleOptions.UpdateTime = DateTime.Now;
     }
 
-    public async Task<string> PublishArticle(string articleId,MQMessageModel model)
+    public async Task<string> PublishArticle(string articleId, MQMessageModel model)
     {
-        var article = await articleRepository.All.FirstOrDefaultAsync(a => a.Id == articleId && !a.IsDeleted && a.IsDraft
-        && a.PublishStatus == ArticlePublishStatus.Editing.IntValue());
+        var article = await articleRepository.All.FirstOrDefaultAsync(a =>
+            a.Id == articleId && !a.IsDeleted && a.IsDraft
+            && a.PublishStatus == ArticlePublishStatus.Editing.IntValue());
         if (article == null)
             throw new ServiceException("文章已不存在或已在审核中...");
         if (string.IsNullOrEmpty(article.Abstract?.Trim()))
             throw new SerializationException("请编辑摘要内容！");
         article.SendToBeAudited();
         //目前无人审核，直接使用MQ异步刷新状态
-        await mqProducer.Produce(MQActions.ArticleQueue,rabbitMqConfig.ClientProvideName,
+        await mqProducer.Produce(MQActions.ArticleQueue, rabbitMqConfig.ClientProvideName,
             MQActions.ArticleAuditAction, model);
         return "已发布，等待审核...页面将关闭！";
     }
-    
 
-    public async Task CollectArticle(string articleId, int userId, bool toCollect,MQMessageModel<UserActionMessage> messageModel)
+
+    public async Task CollectArticle(string articleId, int userId, bool toCollect,
+        MQMessageModel<UserActionMessage> messageModel)
     {
         var article = await articleRepository.NoTracking.FirstOrDefaultAsync(a => a.Id == articleId);
         if (article == null)
             throw new ServiceException("文章不存在", (int)HttpStatusCode.NotFound);
 
         bool optionsInit = false;
-        var options = await articleOptionsRepository.NoTracking.FirstOrDefaultAsync(o => o.ArticleId == articleId && o.UserId == userId);
+        var options =
+            await articleOptionsRepository.NoTracking.FirstOrDefaultAsync(o =>
+                o.ArticleId == articleId && o.UserId == userId);
         if (options == null)
         {
             options = new ArticleOptions(articleId, userId);
@@ -514,7 +541,8 @@ public class ArticleService(ILogger<ArticleService> logger,
             article.CancelCollect();
             options.HasCollected = false;
         }
-        if(toCollect)
+
+        if (toCollect && userId!=article.AuthorId)
         {
             await messageService.CreateUserActionMessage(messageModel,
                 new UserActionMessageDTO
@@ -524,6 +552,7 @@ public class ArticleService(ILogger<ArticleService> logger,
                     ReceiverId = article.AuthorId
                 });
         }
+
         if (!optionsInit)
             articleOptionsRepository.Update(options);
     }
@@ -532,10 +561,10 @@ public class ArticleService(ILogger<ArticleService> logger,
     {
         articleRepository.Delete(article);
         var options = await articleOptionsRepository.NoTracking.FirstOrDefaultAsync(o => o.ArticleId == article.Id);
-        if(options != null)
+        if (options != null)
             articleOptionsRepository.Delete(options);
-        var comments = await articleCommentRepository.NoTracking.Where(ac=>ac.ArticleId == article.Id).ToArrayAsync();
-        if(comments.Length > 0 )
+        var comments = await articleCommentRepository.NoTracking.Where(ac => ac.ArticleId == article.Id).ToArrayAsync();
+        if (comments.Length > 0)
             articleCommentRepository.DeleteRange(comments);
         var sources = await articleSourceRepository.NoTracking.Where(ac => ac.ArticleId == article.Id).ToArrayAsync();
         if (sources.Length > 0)
@@ -547,6 +576,7 @@ public class ArticleService(ILogger<ArticleService> logger,
                 if (!string.IsNullOrEmpty(fileName))
                     await articleSourceHandler.RemoveSource(fileName, article.AuthorId);
             }
+
             articleSourceRepository.DeleteRange(sources);
         }
     }
@@ -560,7 +590,8 @@ public class ArticleService(ILogger<ArticleService> logger,
     /// <param name="authorId">作者Id</param>
     /// <param name="originalContent">原 Markdown 内容</param>
     /// <param name="currentContent">新 Markdown 内容</param>
-    private async Task SyncArticleSources(string articleId, int authorId, string? originalContent, string? currentContent)
+    private async Task SyncArticleSources(string articleId, int authorId, string? originalContent,
+        string? currentContent)
     {
         await RemoveUnusedArticleSources(articleId, authorId, originalContent, currentContent);
         await AddMissingArticleSources(articleId, authorId, originalContent, currentContent);
@@ -574,7 +605,8 @@ public class ArticleService(ILogger<ArticleService> logger,
     /// <param name="authorId">作者Id</param>
     /// <param name="originalContent">原 Markdown 内容</param>
     /// <param name="currentContent">新 Markdown 内容</param>
-    private async Task RemoveUnusedArticleSources(string articleId, int authorId, string? originalContent, string? currentContent)
+    private async Task RemoveUnusedArticleSources(string articleId, int authorId, string? originalContent,
+        string? currentContent)
     {
         var removedResources = MarkdownResourceUtil.ExtractRemovedResources(originalContent, currentContent,
             url => ResolveLocalSourceFileName(url, authorId));
@@ -607,6 +639,7 @@ public class ArticleService(ILogger<ArticleService> logger,
             if (!string.IsNullOrEmpty(fileName))
                 await articleSourceHandler.RemoveSource(fileName, authorId);
         }
+
         articleSourceRepository.DeleteRange(unusedSources);
     }
 
@@ -618,7 +651,8 @@ public class ArticleService(ILogger<ArticleService> logger,
     /// <param name="authorId">作者Id</param>
     /// <param name="originalContent">原 Markdown 内容</param>
     /// <param name="currentContent">新 Markdown 内容</param>
-    private async Task AddMissingArticleSources(string articleId, int authorId, string? originalContent, string? currentContent)
+    private async Task AddMissingArticleSources(string articleId, int authorId, string? originalContent,
+        string? currentContent)
     {
         const int maxArticleSourceUrlLength = 2000;
         var addedResources = MarkdownResourceUtil.ExtractAddedResources(originalContent, currentContent,

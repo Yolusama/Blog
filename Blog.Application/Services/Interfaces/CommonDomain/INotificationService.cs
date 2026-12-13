@@ -11,5 +11,5 @@ public interface INotificationService
     public Task MakeNotification(MQMessageModel<NotificationDTO> messageModel);
     public Task<long> GetNotificationUnredCount(int userId);
     public Task<List<NotificationTabDTO>> GetNotificationTabCount(int userId);
-    public Task CheckNotifications(string userId, NotificationType type);
+    public Task CheckNotifications(int userId, NotificationType type);
 }

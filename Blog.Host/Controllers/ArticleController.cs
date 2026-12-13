@@ -26,7 +26,8 @@ public class ArticleController(IArticleService articleService,
     [Authorize]
     public async Task<BasePageQueryResult<RecentArticleVO>> GetRecentArticles([FromQuery]BasePageQuery query)
     {
-        return await articleService.GetRecentArticles(query);
+        var user = GetCurrentUser();
+        return await articleService.GetRecentArticles(query,user.UserId);
     }
 
     [HttpGet("{articleId}")]
@@ -124,7 +125,7 @@ public class ArticleController(IArticleService articleService,
     [Authorize]
     public async Task<string> PublishArticle([FromRoute]string articleId)
     {
-       return await articleService.PublishArticle(articleId,GetMQMsgModel(new {ArticleId = articleId}));
+       return await articleService.PublishArticle(articleId,GetMQMsgModel(query:(nameof(articleId),articleId)));
     }
 
     [HttpPatch("{articleId}")]

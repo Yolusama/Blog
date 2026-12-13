@@ -47,6 +47,7 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         message.ReceiverId = article.AuthorId;
         message.Content = comment.Content;
         await webSocketService.SendMessage(article.AuthorId,message,MessageTransferType.Comment);
+        await webSocketService.NotifyNewNotification(article.AuthorId);
         return comment.Id;
     }
 

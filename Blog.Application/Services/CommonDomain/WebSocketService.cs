@@ -28,6 +28,13 @@ public class WebSocketService(IHubContext<ProjectHub> hubContext) : IWebSocketSe
             messageTransferData.ToJson(Constants.SmallCamelcase));
     }
 
+    public Task NotifyNewNotification(int userId)
+    {
+        return hubContext.Clients.User(userId.ToString())
+            .SendAsync(ReceiveMessageMethodName);
+    }
+
+
     public Task CheckUserActionMessage(int userId, int notificationDetailType)
     {
         return hubContext.Clients.User(userId.ToString()).SendAsync(nameof(CheckUserActionMessage),

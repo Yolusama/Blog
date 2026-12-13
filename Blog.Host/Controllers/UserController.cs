@@ -70,6 +70,7 @@ public class UserController(IUserLoginService userLoginService,IUserService user
     [Authorize]
     public async Task FollowUserOrNot([FromBody] UserFollowDTO followDto)
     {
-        await userService.FollowUserOrNot(followDto.UserId,followDto.TargetUserId,followDto.ToCancel,GetMQMsgModel<UserActionMessage>());
+        await userService.FollowUserOrNot(followDto.UserId,followDto.TargetUserId,followDto.ToCancel,
+            GetMQMsgModel<UserActionMessage>());
     }
 }
