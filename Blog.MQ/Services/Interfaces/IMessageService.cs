@@ -5,5 +5,5 @@ namespace Blog.MQ.Services.Interfaces;
 public interface IMessageService
 {
     public Task CheckUserActionMessage(int userId,int notificationDetailType);
-    public void CreateUserActionMessage(UserActionMessage message);
+    public Task CreateUserActionMessage(UserActionMessage message);
 }

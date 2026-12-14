@@ -1,5 +1,6 @@
 ﻿using Blog.MQ.Functional;
 using Blog.MQ.Functional.Utils;
+using Blog.MQ.Model;
 using Blog.MQ.Model.DTO;
 using Blog.MQ.Model.Entity;
 using Blog.MQ.Services.Interfaces;

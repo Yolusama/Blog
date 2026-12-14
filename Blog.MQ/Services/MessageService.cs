@@ -17,26 +17,26 @@ public class MessageService(IFreeSql orm,ILogger<MessageService> logger) : IMess
         },e=>logger.LogError(e.ToString()));
     }
 
-    public void CreateUserActionMessage(UserActionMessage message)
+    public async Task CreateUserActionMessage(UserActionMessage message)
     {
-        var exists = orm.Select<UserActionMessage>()
+        var exists =await orm.Select<UserActionMessage>()
             .Where(m => m.Id == message.Id)
-            .Any();
-        orm.Transaction(() =>
+            .AnyAsync();
+        await orm.TransactionAsync(async (worker) =>
         {
             if(!exists)
             {
-                orm.Insert<UserActionMessage>().AppendData(message)
-                    .ExecuteAffrows();
+               await worker.Orm.Insert<UserActionMessage>().AppendData(message)
+                    .ExecuteAffrowsAsync();
             }
             else
             {
-                orm.Update<UserActionMessage>()
+              await  worker.Orm.Update<UserActionMessage>()
                     .Set(m => m.Content, message.Content)
                     .Set(m => m.IsRead, false)
                     .Set(m => m.UpdateTime, DateTime.Now)
                     .Where(m => m.Id == message.Id)
-                    .ExecuteAffrows();
+                    .ExecuteAffrowsAsync();
             }
         });
         logger.LogInformation("CreateUserActionMessage: {0},action:{1}", message.ToJson(),exists ? "update" : "create");

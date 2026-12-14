@@ -1,12 +1,15 @@
 ﻿using Blog.MQ.Core;
 using Blog.MQ.Core.Request;
 using Blog.MQ.Functional;
+using Blog.MQ.Functional.Services;
+using Blog.MQ.Functional.Services.Interfaces;
 using Blog.MQ.Model.Configuration;
 using Blog.MQ.Services.Interfaces;
 using FreeSql;
 using RabbitMQ.Client;
 using Serilog;
 using Serilog.Events;
+using StackExchange.Redis;
 
 namespace Blog.MQ.Services;
 
@@ -78,5 +81,12 @@ public static class ExpansionService
         services.AddScoped<INotificationService,NotificationService>();
         services.AddScoped<IMessageService, MessageService>();
         services.AddSingleton<IMQRequestResultHandler, MQResultHandler>();
+    }
+
+    public static void AddRedis(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connection = ConnectionMultiplexer.Connect(configuration["RedisConnectionStr"]);
+        services.AddSingleton<IConnectionMultiplexer,ConnectionMultiplexer>(_=>connection);
+        services.AddScoped<IRedisCache, RedisCache>();
     }
 }
