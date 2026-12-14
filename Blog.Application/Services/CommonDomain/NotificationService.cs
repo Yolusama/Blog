@@ -15,7 +15,8 @@ namespace Blog.Application.Services.CommonDomain;
 public class NotificationService(
     IRepository<Notification, long> notificationRepository,
     IMQProducer mqProducer,
-    RabbitMQConfig config) : INotificationService
+    RabbitMQConfig config,
+    IWebSocketService webSocketService) : INotificationService
 {
     public async Task MakeNotification(MQMessageModel<NotificationDTO> messageModel)
     {
@@ -48,5 +49,10 @@ public class NotificationService(
        await notificationRepository.DbSet.Where(n => n.ReceiverId == userId && n.Type == type.IntValue())
             .Where(n => !n.IsRead)
             .ExecuteUpdateAsync(setter=>setter.SetProperty(n => n.IsRead, true));
+    }
+
+    public Task NotifyNewNotification(int userId)
+    {
+        return webSocketService.NotifyNewNotification(userId);
     }
 }

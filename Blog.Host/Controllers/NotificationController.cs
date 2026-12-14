@@ -1,7 +1,10 @@
 ﻿using Blog.Application.Attributes;
 using Blog.Application.Services.Interfaces.CommonDomain;
+using Blog.Application.Services.UserDomain.Configuration;
 using Blog.Domain.CommonDomain.DTO;
+using Blog.Shared;
 using Blog.Shared.Enums;
+using Blog.Shared.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -35,5 +38,18 @@ public class NotificationController(INotificationService notificationService) : 
         }
         else
             await notificationService.CheckNotifications(userId, type.Value);
+    }
+
+    /// <summary>
+    /// 内部回调接口：MQ 消费端将通知落库后调用，触发向指定用户推送新通知提醒
+    /// </summary>
+    /// <param name="userId">接收推送的用户Id</param>
+    [NoAuditLog]
+    [HttpPost("{userId}")]
+    public async Task NotifyNewNotification([FromRoute]int userId,bool success = true)
+    {
+        if (!success)
+            throw new ServiceException("消息队列中出现异常");
+        await notificationService.NotifyNewNotification(userId);
     }
 }

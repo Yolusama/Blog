@@ -2,6 +2,7 @@ using Blog.Application.Attributes;
 using Blog.Application.Services.Interfaces.CommonDomain;
 using Blog.Application.Services.Interfaces.MessageDomain;
 using Blog.Application.Services.UserDomain.Configuration;
+using Blog.Domain.CommonDomain.DTO;
 using Blog.Domain.MessageDomain.DTO;
 using Blog.Domain.MessageDomain.Entity;
 using Blog.Domain.UserDomain.Entity;
@@ -25,7 +26,6 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
     IWebSocketService webSocketService) 
     : IMessageService
 {
-
     public async Task<BasePageQueryResult<UserActionMessage>> GetUserActionMessage(UserActionMessageQuery query,MQMessageModel messageModel)
     {
         var dbQuery = userActionMessageRepository.NoTracking
@@ -41,7 +41,7 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
         return data.ToPagedResult(query.Page, query.PageSize, total);
     }
 
-    public async Task CreateUserActionMessage(MQMessageModel<UserActionMessage> messageModel, UserActionMessageDTO dto)
+    public async Task CreateUserActionMessage(MQMessageModel<UserActionMessage> messageModel, UserActionMessageDTO dto,string? sourceId=null)
     {
         var user = await userRepository.NoTracking.FirstOrDefaultAsync(u => u.Id == dto.SenderId);
         if (user == null)
@@ -78,7 +78,20 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
         }
         messageModel.Body = message;
         if (!exists)
-          await mqProducer.Produce(MQActions.MessageQueue, config.ClientProvideName,
-            MQActions.MessageCreateUserActionMessage, messageModel);
+        {
+            var notificationDto = new NotificationDTO();
+            notificationDto.Content = message.ActionDesc;
+            notificationDto.SenderId = message.SenderId;
+            notificationDto.ReceiverId = message.ReceiverId;
+            notificationDto.Type = NotificationType.GetLikeOrDislike.IntValue();
+            await mqProducer.Produce(MQActions.MessageQueue, config.ClientProvideName,
+                MQActions.MessageCreateUserActionMessage, messageModel);
+            var notificationModel = messageModel.ShallowCopy(new MQMessageModel<NotificationDTO>());
+            notificationModel.ProduceTime = DateTime.Now;
+            notificationModel.Body = notificationDto;
+            notificationDto.SourceId = sourceId;
+            await mqProducer.Produce(MQActions.NotificationQueue, config.ClientProvideName,
+                MQActions.NotificationMakeAction, notificationModel);
+        }
     }
 }

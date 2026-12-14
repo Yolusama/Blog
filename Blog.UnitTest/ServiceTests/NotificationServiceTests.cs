@@ -1,4 +1,5 @@
 using Blog.Application.Services.CommonDomain;
+using Blog.Application.Services.Interfaces.CommonDomain;
 using Blog.Application.Services.UserDomain.Configuration;
 using Blog.Domain.CommonDomain;
 using Blog.Domain.CommonDomain.DTO;
@@ -19,9 +20,10 @@ public class NotificationServiceTests
 {
     private readonly Mock<IRepository<Notification, long>> _repository = new();
     private readonly Mock<IMQProducer> _producer = new();
+    private readonly Mock<IWebSocketService> _webSocketService = new();
     private readonly RabbitMQConfig _config = new() { ClientProvideName = "test-exchange" };
 
-    private NotificationService CreateService() => new(_repository.Object, _producer.Object, _config);
+    private NotificationService CreateService() => new(_repository.Object, _producer.Object, _config, _webSocketService.Object);
 
     private static List<Notification> SampleNotifications() =>
     [
@@ -70,5 +72,14 @@ public class NotificationServiceTests
             MQActions.NotificationMakeAction,
             model), Times.Once);
     }
-}
 
+    [Fact]
+    public async Task NotifyNewNotification_DelegatesToWebSocketService()
+    {
+        var service = CreateService();
+
+        await service.NotifyNewNotification(1);
+
+        _webSocketService.Verify(w => w.NotifyNewNotification(1), Times.Once);
+    }
+}

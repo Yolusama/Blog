@@ -12,4 +12,9 @@ public interface INotificationService
     public Task<long> GetNotificationUnredCount(int userId);
     public Task<List<NotificationTabDTO>> GetNotificationTabCount(int userId);
     public Task CheckNotifications(int userId, NotificationType type);
+
+    /// <summary>
+    /// 通知落库完成后，向接收者推送新通知提醒（供消费端回调触发）
+    /// </summary>
+    public Task NotifyNewNotification(int userId);
 }

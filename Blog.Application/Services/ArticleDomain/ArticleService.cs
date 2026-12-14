@@ -3,7 +3,6 @@ using System.Net;
 using System.Runtime.Serialization;
 using Blog.Application.Attributes;
 using Blog.Application.Services.Interfaces.ArticleDomain;
-using Blog.Application.Services.Interfaces.CommonDomain;
 using Blog.Application.Services.Interfaces.MessageDomain;
 using Blog.Application.Services.UserDomain.Configuration;
 using Blog.Domain.ArticleDomain.Entity;
@@ -32,7 +31,6 @@ public class ArticleService(
     RabbitMQConfig rabbitMqConfig,
     IMQProducer mqProducer,
     IMessageService messageService,
-    IWebSocketService webSocketService,
     IRepository<Article, string> articleRepository,
     IRepository<ArticleSource, long> articleSourceRepository,
     IRepository<ArticleOptions, long> articleOptionsRepository,
@@ -489,9 +487,9 @@ public class ArticleService(
                     ? NotificationTypeDetail.Like
                     : NotificationTypeDetail.Dislike,
                 SenderId = userId,
-                ReceiverId = article.AuthorId,
-            });
-            await webSocketService.NotifyNewNotification(article.AuthorId);
+                ReceiverId = article.AuthorId
+            },articleId);
+            // 通知落库后的实时推送由独立部署的 MQ 消费端回调内部接口完成，此处不再延迟等待推送
         }
         articleOptions.UpdateTime = DateTime.Now;
     }
@@ -550,7 +548,7 @@ public class ArticleService(
                     NotificationDetailType = NotificationTypeDetail.Collect,
                     SenderId = userId,
                     ReceiverId = article.AuthorId
-                });
+                },articleId);
         }
 
         if (!optionsInit)

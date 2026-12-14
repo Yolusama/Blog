@@ -9,5 +9,5 @@ namespace Blog.Application.Services.Interfaces.MessageDomain;
 public interface IMessageService
 {
     public Task<BasePageQueryResult<UserActionMessage>> GetUserActionMessage(UserActionMessageQuery query,MQMessageModel messageModel);
-    public Task CreateUserActionMessage(MQMessageModel<UserActionMessage> messageModel,UserActionMessageDTO dto);
+    public Task CreateUserActionMessage(MQMessageModel<UserActionMessage> messageModel,UserActionMessageDTO dto,string? sourceId=null);
 }
