@@ -5,9 +5,8 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddSerilogService();
 builder.Services.AddFreeSql(builder.Configuration);
 builder.Services.AddRedis(builder.Configuration);
+builder.Services.AddHttpService();
 builder.Services.AddServices();
-
-builder.Services.AddHttpClient();
 
 await builder.Services.AddRabbitMQ(builder.Configuration);
 

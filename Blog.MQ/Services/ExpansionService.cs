@@ -89,4 +89,11 @@ public static class ExpansionService
         services.AddSingleton<IConnectionMultiplexer,ConnectionMultiplexer>(_=>connection);
         services.AddScoped<IRedisCache, RedisCache>();
     }
+
+    public static void AddHttpService(this IServiceCollection services)
+    {
+        services.AddHttpClient();
+        services.AddScoped<IHttpService, HttpService>();
+        services.AddScoped<IApiService, ApiService>();
+    }
 }

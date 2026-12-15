@@ -7,17 +7,31 @@ using Blog.MQ.Services.Interfaces;
 
 namespace Blog.MQ.Services;
 
-public class NotificationService(IFreeSql orm,ILogger<NotificationService> logger) : INotificationService
+public class NotificationService(IFreeSql orm,
+    IConfiguration configuration,
+    IApiService apiService,
+    ILogger<NotificationService> logger) : INotificationService
 {
+    private const string NotificationUrl = "/api/Notification/NotifyNewNotification";
     public async Task Make(NotificationDTO notificationDto)
     {
         var notification = notificationDto.ShallowCopy(new Notification());
         notification.CreateTime = DateTime.Now;
         notification.IsRead = false;
         notification.Id = RandomGenerator.SnowflakeId();
-        await orm.TransactionAsync(async worker =>
+        using var worker = orm.CreateUnitOfWork();
+        try
         {
             await worker.Orm.Insert(notification).ExecuteAffrowsAsync();
-        }, e => logger.LogError(e.ToString()));
+            worker.Commit();
+            var result = await apiService.Post($"{NotificationUrl}/{notification.ReceiverId}", notification.ReceiverId);
+            if(!result.Success)
+                throw new Exception(result.Message);
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e.ToString());
+            throw;
+        }
     }
 }
