@@ -59,21 +59,4 @@ public class UserActionMessage : AggregateRoot<long>
     {
         ActionDesc = actionDesc;
     }
-    
-    public void SetActionDescByType()
-    {
-        var notificationType =  Enum.Parse<NotificationTypeDetail>(NotificationDetailType.ToString());
-        ActionDesc = notificationType switch
-        {
-            NotificationTypeDetail.Like => $"{SenderName}点赞了你的文章",
-            NotificationTypeDetail.Dislike => $"{SenderName}点踩了你的文章",
-            NotificationTypeDetail.Collect => $"{SenderName}收藏了你的文章",
-            NotificationTypeDetail.UnCollect => $"{SenderName}取消收藏了你的文章",
-            NotificationTypeDetail.Follow => $"{SenderName}关注了你",
-            NotificationTypeDetail.UnFollow => $"{SenderName}取消关注了你",
-            NotificationTypeDetail.ArticleComment => $"{SenderName}评论了你的文章",
-            NotificationTypeDetail.CommentResponse => $"{SenderName}回复了你的评论",
-            _ => throw new ArgumentOutOfRangeException(nameof(notificationType), "未知的通知类型")
-        };
-    }
 }

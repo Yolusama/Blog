@@ -43,11 +43,6 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
 
     public async Task CreateUserActionMessage(MQMessageModel<UserActionMessage> messageModel, UserActionMessageDTO dto,string? sourceId=null)
     {
-        var user = await userRepository.NoTracking.FirstOrDefaultAsync(u => u.Id == dto.SenderId);
-        if (user == null)
-            throw new ServiceException("User not found");
-        if (user.Status != UserStatus.Normal.IntValue())
-            throw new ServiceException("User is not normal");
         var message = await userActionMessageRepository.NoTracking.FirstOrDefaultAsync(m => 
             m.ReceiverId == dto.ReceiverId && 
             m.SenderId == dto.SenderId && 
@@ -55,26 +50,16 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
         var exists = message != null;
         if(!exists)
         {
-            message = new UserActionMessage
-            {
-                ReceiverId = dto.ReceiverId,
-                SenderId = dto.SenderId,
-                NotificationDetailType = dto.NotificationDetailType.IntValue(),
-                SenderName = user.Nickname,
-                SenderAvatar = user.Avatar,
-                Content = dto.Content ?? string.Empty
-            };
-        if (string.IsNullOrWhiteSpace(dto.ActionDesc))
-            message.SetActionDescByType();
-        else message.SetActionDesc(dto.ActionDesc);
+            message = dto.ShallowCopy<UserActionMessageDTO,UserActionMessage>();
+            message.Content = dto.Content ?? string.Empty;
+            message.NotificationDetailType = dto.NotificationDetailType.IntValue();
+           
+            message.SetActionDesc(dto.ActionDesc ?? string.Empty);
         }
         else
         {
             message!.Content = dto.Content ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(dto.ActionDesc))
-                message.SetActionDescByType();
-            else 
-                message.SetActionDesc(dto.ActionDesc);
+            message.SetActionDesc(dto.ActionDesc ?? string.Empty);
         }
         messageModel.Body = message;
         if (!exists)

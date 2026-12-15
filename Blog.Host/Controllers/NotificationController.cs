@@ -27,7 +27,9 @@ public class NotificationController(INotificationService notificationService) : 
         return await notificationService.GetNotificationTabCount(userId);
     }
 
-    [UnitOfWork, Authorize, HttpPatch("{userId}")]
+    [UnitOfWork]
+    [Authorize]
+    [HttpPatch("{userId}")]
     public async Task CheckNotifications([FromRoute]int userId,NotificationType? type)
     {
         if (!type.HasValue)
@@ -46,10 +48,9 @@ public class NotificationController(INotificationService notificationService) : 
     /// <param name="userId">接收推送的用户Id</param>
     [NoAuditLog]
     [HttpPost("{userId}")]
-    public async Task NotifyNewNotification([FromRoute]int userId,bool success = true)
+    [Authorize]
+    public async Task NotifyNewNotification([FromRoute]int userId)
     {
-        if (!success)
-            throw new ServiceException("消息队列中出现异常");
         await notificationService.NotifyNewNotification(userId);
     }
 }

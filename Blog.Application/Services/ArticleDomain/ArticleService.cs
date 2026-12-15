@@ -481,13 +481,21 @@ public class ArticleService(
 
         if (userId != article.AuthorId)
         {
+            var user = await userRepository.NoTracking.FirstOrDefaultAsync(u=>u.Id == userId && u.Status == UserStatus.Normal.IntValue());
+            if (user == null)
+                throw new ServiceException("用户不存在", 404);
+            var actionDesc = type == LikeOrDislikeEnum.Like ? $"{user.Nickname}赞了你的文章：{article.Title}"
+                    : $"{user.Nickname}对你的文章：{article.Title}表示不喜欢";
             await messageService.CreateUserActionMessage(messageModel, new UserActionMessageDTO
             {
                 NotificationDetailType = type == LikeOrDislikeEnum.Like
                     ? NotificationTypeDetail.Like
                     : NotificationTypeDetail.Dislike,
                 SenderId = userId,
-                ReceiverId = article.AuthorId
+                ReceiverId = article.AuthorId,
+                ActionDesc = actionDesc,
+                SenderAvatar = user.Avatar,
+                SenderName = user.Nickname
             },articleId);
             // 通知落库后的实时推送由独立部署的 MQ 消费端回调内部接口完成，此处不再延迟等待推送
         }
