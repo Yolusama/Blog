@@ -136,17 +136,25 @@ public class ArticleController(IArticleService articleService,
         await articleService.RecoverArticle(articleId);
     }
     
-    [HttpPost]
     [Authorize]
+    [HttpPost]
     public async Task<string> UploadCover(IFormFile file,[FromForm]string articleId)
     {
         return await articleSourceService.UploadArticleCover(file, articleId);
     }
 
+    [Authorize]
     [HttpGet]
     public async Task<BasePageQueryResult<ArticleSearchVO>> SearchArticles([FromQuery]ArticleQuery query)
     {
         return await articleService.SearchArticles(query);
     }
     
+    [Authorize]
+    [HttpGet]
+    public async Task<BasePageQueryResult<ArticleCommentBaseVO>> GetArticleComments([FromQuery]ArticleCommentQuery query)
+
+    {
+        return await articleCommentService.GetArticleComments(query);
+    }
 }

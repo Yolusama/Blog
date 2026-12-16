@@ -8,6 +8,7 @@ namespace Blog.Domain.ArticleDomain.Entity;
 /// </summary>
 public class ArticleComment : AggregateRoot<long>
 {
+    public const int ArticleCommentRootId = -1;
     public ArticleComment()
     {
         Id = RandomGenerator.SnowflakeId();
@@ -51,7 +52,7 @@ public class ArticleComment : AggregateRoot<long>
 
     public void SetRootId(long rootId)
     {
-        if (rootId == Constants.EOF)
+        if (rootId == ArticleCommentRootId)
            throw new ArgumentException("非根ID值必须为其评论的对应根Id值");
         RootId = rootId;
     }

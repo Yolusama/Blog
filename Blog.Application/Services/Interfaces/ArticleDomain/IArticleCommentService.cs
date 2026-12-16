@@ -1,5 +1,6 @@
 ﻿using Blog.Application.Attributes;
 using Blog.Domain.ArticleDomain.DTO;
+using Blog.Domain.ArticleDomain.ValueObjects;
 using Blog.Domain.MessageDomain.Entity;
 using Blog.Shared;
 using Blog.Shared.Enums;
@@ -11,4 +12,5 @@ public interface IArticleCommentService
 {
     public Task<long> WriteComment(ArticleCommentDTO commentDto);
     public Task LikeOrDislikeComment(long commentId,LikeOrDislikeEnum type,MQMessageModel<UserActionMessage> model);
+    public Task<BasePageQueryResult<ArticleCommentBaseVO>> GetArticleComments(ArticleCommentQuery query);
 }
