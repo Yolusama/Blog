@@ -92,7 +92,7 @@ import { Route } from '../modules/Route.ts';
 import stateStorage from '../modules/StateStorage.ts';
 import type { User } from '../api/user.ts';
 import { MessageType, MessageTypeLabels } from '../api/message.ts';
-import { CheckNotifications, GetUnreadNotificationCount } from '../modules/Notification.ts';
+import { CheckNotifications, GetUnreadNotificationCount } from '../api/Notification.ts';
 import { subscribeNotification } from '../modules/NotificationHub.ts';
 
 /**

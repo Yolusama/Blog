@@ -98,12 +98,12 @@
                         <span class="rail-count">{{ formatCount(detail.viewCount) }}</span>
                     </div>
 
-                    <button class="rail-button" type="button" title="评论" aria-label="评论" @click="openComments">
+                    <a class="rail-button rail-link" href="#comments" title="评论" aria-label="评论">
                         <el-icon class="rail-icon">
                             <ChatDotRound />
                         </el-icon>
                         <span class="rail-count">{{ formatCount(detail.commentCount) }}</span>
-                    </button>
+                    </a>
 
                     <button class="rail-button" type="button" :class="{ 'is-active': detail.collected }"
                         :title="detail.collected ? '取消收藏' : '收藏'" aria-label="收藏" @click="toggleCollect">
@@ -122,6 +122,8 @@
                     </button>
                 </aside>
             </div>
+
+            <ArticleComments v-if="detail" :article-id="detail.articleId" />
 
             <div v-else-if="loadFailed" class="detail-error">
                 <el-empty description="文章不存在或已被删除">
@@ -145,6 +147,7 @@ import ThumbUpIcon from '../../components/icons/ThumbUpIcon.vue';
 import ThumbDownIcon from '../../components/icons/ThumbDownIcon.vue';
 import '../../components/tiptap/tiptap-content.css';
 import AppHeader from '../../components/AppHeader.vue';
+import ArticleComments from '../../components/ArticleComments.vue';
 import {
     CollectArticle,
     GetArticleDetail,
@@ -233,6 +236,9 @@ async function loadDetail() {
         document.title = `${detail.value.title || '文章详情'} - Blog`;
         await nextTick();
         buildToc();
+        if (route.hash === '#comments') {
+            document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
     } catch (error) {
         loadFailed.value = true;
         showRequestError(error);
@@ -346,10 +352,6 @@ async function toggleCollect() {
     } finally {
         collectPending.value = false;
     }
-}
-
-function openComments() {
-    ElMessage.info('评论功能开发中');
 }
 
 async function followAuthor() {
@@ -688,6 +690,10 @@ function formatDateTime(value?: string | Date) {
     color: #6f6a5e;
     cursor: pointer;
     transition: background-color 0.2s, color 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.rail-link {
+    text-decoration: none;
 }
 
 .rail-button:hover {

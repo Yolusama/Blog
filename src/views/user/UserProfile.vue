@@ -1,7 +1,7 @@
 <template>
     <main id="user-profile">
         <aside class="profile-sidebar" aria-label="用户资料导航">
-            <button v-for="item in sections" :key="item.key" type="button" class="sidebar-item"
+            <button v-for="item in visibleSections" :key="item.key" type="button" class="sidebar-item"
                 :class="{ 'is-active': activeSection === item.key }" @click="selectSection(item.key)">
                 {{ item.label }}
             </button>
@@ -22,7 +22,8 @@
             <section v-if="activeSection === 'personal'" class="detail-section">
                 <div class="section-heading">
                     <h2>基本信息</h2>
-                    <el-button v-if="!isEditing" text type="primary" @click="startEditing">编辑资料</el-button>
+                    <el-button v-if="!isViewingOther && !isEditing" text type="primary"
+                        @click="startEditing">编辑资料</el-button>
                 </div>
 
                 <el-form v-if="isEditing" ref="editFormRef" class="profile-form" :model="profileEditForm"
@@ -125,18 +126,23 @@ import { ChangeAvatar, GetUserprofile, type User, type UserProfile, type UserPro
 import { getSource } from '../../modules/Request.ts';
 import stateStorage from '../../modules/StateStorage.ts';
 import { ElMessage, ElNotification, type FormInstance, type FormRules, type UploadFile } from 'element-plus';
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 type ProfileSection = 'personal' | 'account' | 'history';
 
 const router = useRouter();
+const route = useRoute();
 const sections: { key: ProfileSection; label: string }[] = [
     { key: 'personal', label: '个人资料' },
     { key: 'account', label: '账号设置' },
     { key: 'history', label: '浏览记录' },
 ];
 const activeSection = ref<ProfileSection>('personal');
+const isViewingOther = ref(false);
+const visibleSections = computed(() => isViewingOther.value
+    ? sections.filter((section) => section.key === 'personal')
+    : sections);
 const isEditing = ref(false);
 const editFormRef = ref<FormInstance>();
 const saving = ref(false);
@@ -180,29 +186,51 @@ const genderOptions = [
 
 onMounted(() => {
     user = stateStorage.get<User>('User');
-    if (!user?.userId) {
+    const requestedUserId = Number(route.query.userId);
+    const hasRequestedUserId = route.query.userId != null
+        && Number.isSafeInteger(requestedUserId)
+        && requestedUserId > 0;
+    const profileUserId = hasRequestedUserId ? requestedUserId : user?.userId ?? 0;
+    if (!profileUserId) {
         ElMessage.error('请先登录');
         router.replace('/login');
         return;
     }
 
-    Object.assign(profile, {
-        userId: user.userId,
-        nickname: user.nickname,
-        email: user.email,
-        avatar: user.avatar,
-        gender: user.gender,
-    });
-    syncFormFromProfile();
+    isViewingOther.value = profileUserId !== user?.userId;
+    if (!isViewingOther.value && user) {
+        Object.assign(profile, {
+            userId: user.userId,
+            nickname: user.nickname,
+            email: user.email,
+            avatar: user.avatar,
+            gender: user.gender,
+        });
+        syncFormFromProfile();
+    }
 
-    GetUserprofile(user.userId)
+    GetUserprofile(profileUserId)
         .then((res) => {
             if (!res.success) {
                 ElMessage.error(res.message);
                 return;
             }
+            if (isViewingOther.value) {
+                const publicProfile = res.data as UserProfile;
+                Object.assign(profile, {
+                    userId: publicProfile.userId,
+                    nickname: publicProfile.nickname,
+                    avatar: publicProfile.avatar,
+                    gender: publicProfile.gender,
+                    joinTime: publicProfile.joinTime,
+                    creationCount: publicProfile.creationCount,
+                    followingCount: publicProfile.followingCount,
+                    fansCount: publicProfile.fansCount,
+                });
+                return;
+            }
             Object.assign(profile, res.data);
-            avatarPreview.value = getSource(profile.avatar,"Images");
+            avatarPreview.value = getSource(profile.avatar, "Images");
             syncFormFromProfile();
         })
         .catch((error) => ElNotification.error(error));
