@@ -36,4 +36,8 @@ public class CommentMessage
     /// 是否已读
     /// </summary>
     public bool IsRead { get; set; }
+    /// <summary>
+    /// 评论为文章评论时引用的地方的评论内容
+    /// </summary>
+    public string? ReferenceContent { get; set; }
 }

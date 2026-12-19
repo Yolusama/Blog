@@ -19,4 +19,10 @@ public class MessageController(IMessageService messageService) : MQControllerBas
     {
         messageService.CreateUserActionMessage(message);
     }
+
+    [MQAction]
+    public async Task CreateCommentMessage(CommentMessage message)
+    {
+        await messageService.CreateCommentMessage(message);
+    }
 }
