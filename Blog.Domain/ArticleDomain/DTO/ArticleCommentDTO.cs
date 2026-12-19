@@ -7,4 +7,5 @@ public class ArticleCommentDTO
     public string Content { get; set; }
     public long RootId { get; set; }
     public long? CommentToId { get; set; }
+    public string? CommentContent { get; set; }
 }

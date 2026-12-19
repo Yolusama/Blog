@@ -53,4 +53,18 @@ public class NotificationController(INotificationService notificationService) : 
     {
         await notificationService.NotifyNewNotification(userId);
     }
+    
+    /// <summary>
+    /// 内部回调接口：MQ 消费端将通知落库后调用，触发向指定用户推送新通知提醒
+    /// </summary>
+    /// <param name="userId">接收推送的用户Id</param>
+    /// <param name="type">用户操作消息类型</param>
+    /// <param name="messageId">消息Id</param>
+    [NoAuditLog]
+    [HttpPost("{userId}")]
+    [Authorize]
+    public async Task NotifyUserActionNotification([FromRoute]int userId,[FromQuery]NotificationType type,[FromQuery]long messageId)
+    {
+        await notificationService.NotifyUserActionNotification(userId,type,messageId);
+    }
 }

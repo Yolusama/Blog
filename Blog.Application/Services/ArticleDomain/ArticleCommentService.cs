@@ -3,6 +3,7 @@ using Blog.Application.Attributes;
 using Blog.Application.Services.Interfaces.ArticleDomain;
 using Blog.Application.Services.Interfaces.CommonDomain;
 using Blog.Application.Services.Interfaces.MessageDomain;
+using Blog.Application.Services.UserDomain.Configuration;
 using Blog.Domain.ArticleDomain.DTO;
 using Blog.Domain.ArticleDomain.Entity;
 using Blog.Domain.ArticleDomain.ValueObjects;
@@ -22,17 +23,21 @@ namespace Blog.Application.Services.ArticleDomain;
 [ServiceInjection]
 public class ArticleCommentService(IRepository<ArticleComment,long> articleCommentRepository,
     IRepository<ArticleCommentOptions,long> articleCommentOptionsRepository,
+    IRepository<CommentMessage,long> commentMessageRepository,
     IRepository<User,int> userRepository,
     IRepository<Article,string> articleRepository,
     IMessageService messageService,
+    IMQProducer mqProducer,
+    RabbitMQConfig mqConfig,
     ILogger<ArticleCommentService> logger,
     IWebSocketService webSocketService) : IArticleCommentService
 {
-    public async Task<long> WriteComment(ArticleCommentDTO commentDto)
+    public async Task<long> WriteComment(ArticleCommentDTO commentDto,MQMessageModel<UserActionMessage> messageModel)
     {
         var comment = commentDto.ShallowCopy(new ArticleComment(commentDto.ArticleId));
-        if(commentDto.RootId != Constants.EOF)
+        if(commentDto.RootId != ArticleComment.ArticleCommentRootId)
             comment.SetRootId(commentDto.RootId);
+        comment.PostTime = DateTime.Now;
         await articleCommentRepository.InsertIdentityAsync(comment);
         var article = await articleRepository.NoTracking.FirstOrDefaultAsync(a => a.Id == commentDto.ArticleId);
         if(article == null)
@@ -48,8 +53,30 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         message.SenderAvatar = user.Avatar;
         message.ReceiverId = article.AuthorId;
         message.Content = comment.Content;
-        await webSocketService.SendMessage(article.AuthorId,message,MessageTransferType.Comment);
-        await webSocketService.NotifyNewNotification(article.AuthorId);
+        message.ReferenceContent = commentDto.CommentContent;
+        var commentMessageModel = messageModel.ShallowCopy(new MQMessageModel<CommentMessage>(), (src, dest) =>
+        {
+            dest.Body = message;
+            dest.ProduceTime = DateTime.Now;
+        });
+        await mqProducer.Produce(MQActions.MessageQueue, mqConfig.ClientProvideName,
+            MQActions.MessageCreateCommentMessage, commentMessageModel);
+        var typeDetail = comment.CommentToId.HasValue ? NotificationTypeDetail.CommentResponse : NotificationTypeDetail.ArticleComment;
+        var actionDesc = typeDetail switch
+        {
+            NotificationTypeDetail.CommentResponse => $"{user.Nickname}回复了你的评论",
+            NotificationTypeDetail.ArticleComment => $"{user.Nickname}评论你的文章：{article.Title}",
+            _ => string.Empty
+        };
+        await messageService.CreateUserActionMessage(messageModel,new UserActionMessageDTO
+        {
+            NotificationDetailType =  typeDetail,
+            SenderId = comment.UserId,
+            ReceiverId = article.AuthorId,
+            Content = comment.Content,
+            ActionDesc = actionDesc
+        },comment.ArticleId);
+        await commentMessageRepository.AddAsync(message);
         return comment.Id;
     }
 
@@ -169,7 +196,7 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
                  CommentUserId = e.User.Id,
                  CommentUserName = e.User.Nickname,
                  CommentUserAvatar = e.User.Avatar,
-                 CommentToUserId = e.CommentTo.CommentToUserId,
+                 CommentToUserId =(int?) e.CommentTo.CommentToUserId ?? 0,
                  CommentToUserName = e.CommentTo.CommentUserName,
                  LikeCount = e.Comment.LikeCount,
                  DislikeCount = e.Comment.DislikeCount,

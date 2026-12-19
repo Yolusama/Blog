@@ -23,6 +23,7 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
     IRepository<User,int> userRepository,
     RabbitMQConfig config,
     IMQProducer mqProducer,
+    INotificationService notificationService,
     IWebSocketService webSocketService) 
     : IMessageService
 {
@@ -75,8 +76,7 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
             notificationModel.ProduceTime = DateTime.Now;
             notificationModel.Body = notificationDto;
             notificationDto.SourceId = sourceId;
-            await mqProducer.Produce(MQActions.NotificationQueue, config.ClientProvideName,
-                MQActions.NotificationMakeAction, notificationModel);
+            await notificationService.MakeNotification(notificationModel);
         }
     }
 }

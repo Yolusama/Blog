@@ -100,7 +100,7 @@ public class ArticleController(IArticleService articleService,
     [Authorize]
     public async Task<long> WriteComment([FromBody] ArticleCommentDTO commentDto)
     {
-        return await articleCommentService.WriteComment(commentDto);
+        return await articleCommentService.WriteComment(commentDto,GetMQMsgModel<UserActionMessage>());
     }
     
     [HttpPut("{commentId}")]

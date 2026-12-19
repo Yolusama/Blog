@@ -74,7 +74,7 @@ public class ArticleComment : AggregateRoot<long>
     public ArticleComment(string articleId) : this()
     {
         ArticleId = articleId;
-        RootId = Constants.EOF;
+        RootId = ArticleCommentRootId;
         LikeCount = 0;
         DislikeCount = 0;
     }

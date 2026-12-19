@@ -13,15 +13,15 @@ namespace Blog.Application.Services.CommonDomain;
 public class WebSocketService(IHubContext<ProjectHub> hubContext) : IWebSocketService
 {
     private const string ReceiveMessageMethodName = "ReceiveMessage";
+    private const string ReceiveNotifyMethodName = "ReceiveNotify";
     /// <summary>
     /// 发送消息
     /// </summary>
-    public Task SendMessage<T>(int userId, T messageModel,MessageTransferType messageTransferType)
+    public Task SendMessage<T>(int userId, T model)
     {
         var messageTransferData = new MessageTransferDataDTO<T>
         {
-            Type = messageTransferType,
-            Body = messageModel
+            Body = model
         };
         //发送者为发送行为，接收方检测名为接收行为
         return hubContext.Clients.User(userId.ToString()).SendAsync(ReceiveMessageMethodName,
@@ -31,7 +31,7 @@ public class WebSocketService(IHubContext<ProjectHub> hubContext) : IWebSocketSe
     public Task NotifyNewNotification(int userId)
     {
         return hubContext.Clients.User(userId.ToString())
-            .SendAsync(ReceiveMessageMethodName);
+            .SendAsync(ReceiveNotifyMethodName);
     }
 
 

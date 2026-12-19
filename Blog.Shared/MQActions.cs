@@ -9,4 +9,5 @@ public static class MQActions
     public const string MessageQueue = "Message";
     public const string MessageCheckUserActionMessage = "Message.CheckUserActionMessage";
     public const string MessageCreateUserActionMessage  = "Message.CreateUserActionMessage";
+    public const string MessageCreateCommentMessage = "Message.CreateCommentMessage";
 }

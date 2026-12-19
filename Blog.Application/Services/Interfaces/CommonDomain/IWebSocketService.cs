@@ -6,7 +6,7 @@ namespace Blog.Application.Services.Interfaces.CommonDomain;
 [ServiceInjection]
 public interface IWebSocketService
 {
-    public Task SendMessage<T>(int userId, T messageModel, MessageTransferType messageTransferType);
+    public Task SendMessage<T>(int userId,T model);
     public Task NotifyNewNotification(int userId);
     public Task CheckUserActionMessage(int userId, int notificationDetailType);
    

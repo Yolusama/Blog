@@ -1,4 +1,6 @@
-﻿namespace Blog.Domain.ArticleDomain.ValueObjects;
+﻿using System.Text.Json.Serialization;
+
+namespace Blog.Domain.ArticleDomain.ValueObjects;
 
 public class ArticleCommentBaseVO
 {
