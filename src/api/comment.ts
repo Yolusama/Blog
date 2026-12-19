@@ -29,6 +29,18 @@ export interface ArticleCommentVO extends ArticleCommentBaseVO {
     subComments: ArticleCommentBaseVO[];
 }
 
+export interface ArticleCommentDTO {
+    articleId: string;
+    userId: number;
+    content: string;
+    rootId: number;
+    commentToId?: number | null;
+}
+
 export function GetArticleComments(query: ArticleCommentQuery) {
     return request.get('/api/Article/GetArticleComments', { params: query });
+}
+
+export function WriteComment(comment: ArticleCommentDTO) {
+    return request.post('/api/Article/WriteComment', comment);
 }

@@ -11,7 +11,7 @@ import type { User } from '../api/user'
 /** 后端 SignalR Hub 端点（见 ASP.NET Core MapHub("/ws-hub")）。 */
 const HUB_URL = `${baseUrl}/ws-hub`
 /** 服务端推送消息时调用的方法名。 */
-const RECEIVE_MESSAGE = 'ReceiveMessage'
+const RECEIVE_NOTIFY = 'ReceiveNotify'
 /** 首次连接失败后的重试间隔（毫秒）；断线重连由 withAutomaticReconnect 负责。 */
 const START_RETRY_DELAYS = [0, 2000, 5000, 10000, 30000]
 
@@ -32,7 +32,7 @@ function getConnection(): HubConnection {
         .withAutomaticReconnect()
         .configureLogging(LogLevel.Warning)
         .build()
-    connection.on(RECEIVE_MESSAGE, (payload: unknown) => {
+    connection.on(RECEIVE_NOTIFY, (payload: unknown) => {
         for (const handler of handlers) {
             handler(payload)
         }

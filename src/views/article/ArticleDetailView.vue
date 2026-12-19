@@ -18,7 +18,7 @@
                             <el-icon class="meta-icon">
                                 <View />
                             </el-icon>
-                            {{ formatCount(detail.viewCount) }} 阅读
+                            {{ FormatCount(detail.viewCount) }} 阅读
                         </span>
                         <span v-if="declarationLabel" class="meta-declaration">{{ declarationLabel }}</span>
                     </div>
@@ -80,7 +80,7 @@
                         <el-icon class="rail-icon">
                             <ThumbUpIcon />
                         </el-icon>
-                        <span class="rail-count">{{ formatCount(detail.likeCount) }}</span>
+                        <span class="rail-count">{{ FormatCount(detail.likeCount) }}</span>
                     </button>
 
                     <button class="rail-button rail-dislike" type="button" :class="{ 'is-active': detail.disliked }"
@@ -88,21 +88,21 @@
                         <el-icon class="rail-icon">
                             <ThumbDownIcon />
                         </el-icon>
-                        <span class="rail-count">{{ formatCount(detail.dislikeCount) }}</span>
+                        <span class="rail-count">{{ FormatCount(detail.dislikeCount) }}</span>
                     </button>
 
                     <div class="rail-button is-static" role="status" title="阅读数" aria-label="阅读数">
                         <el-icon class="rail-icon">
                             <View />
                         </el-icon>
-                        <span class="rail-count">{{ formatCount(detail.viewCount) }}</span>
+                        <span class="rail-count">{{ FormatCount(detail.viewCount) }}</span>
                     </div>
 
                     <a class="rail-button rail-link" href="#comments" title="评论" aria-label="评论">
                         <el-icon class="rail-icon">
                             <ChatDotRound />
                         </el-icon>
-                        <span class="rail-count">{{ formatCount(detail.commentCount) }}</span>
+                        <span class="rail-count">{{ FormatCount(detail.commentCount) }}</span>
                     </a>
 
                     <button class="rail-button" type="button" :class="{ 'is-active': detail.collected }"
@@ -111,7 +111,7 @@
                             <StarFilled v-if="detail.collected" />
                             <Star v-else />
                         </el-icon>
-                        <span class="rail-count">{{ formatCount(detail.collectCount) }}</span>
+                        <span class="rail-count">{{ FormatCount(detail.collectCount) }}</span>
                     </button>
 
                     <button class="rail-button" type="button" title="分享" aria-label="分享" @click="shareArticle">
@@ -157,7 +157,7 @@ import {
     type ArticleDetail
 } from '../../api/article.ts';
 import { getSource } from '../../modules/Request.ts';
-import { CreationDecalrations, DefaultArticleCover, GetLabelFromValue } from '../../modules/Common.ts';
+import { CreationDecalrations, DefaultArticleCover, FormatCount, GetLabelFromValue } from '../../modules/Common.ts';
 import { loading } from '../../modules/Utils.ts';
 import { FollowUser } from '../../api/user.ts';
 import type { User } from '../../api/user.ts';
@@ -412,13 +412,6 @@ function resolveCoverUrl() {
         return value;
     }
     return getSource(value, `Creations/${current?.authorId ?? 0}`);
-}
-
-function formatCount(value?: number) {
-    const count = value ?? 0;
-    if (count >= 10000) return `${(count / 10000).toFixed(1)}w`;
-    if (count >= 1000) return `${(count / 1000).toFixed(1)}k`;
-    return `${count}`;
 }
 
 function formatDateTime(value?: string | Date) {

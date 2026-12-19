@@ -17,6 +17,18 @@ export function GetLabelFromValue<T>(value: T, arr: ValueLabel<T>[]):string | un
     return item?.label;
 }
 
+export function FormatCount(value?: number | null): string {
+    const count = value ?? 0;
+    if (count >= 100_000_000) return `${toUnit(count / 100_000_000)}亿`;
+    if (count >= 1_000_000) return `${toUnit(count / 10_000)}万`;
+    if (count >= 1000) return `${toUnit(count / 1000)}K`;
+    return String(count);
+}
+
+function toUnit(value: number) {
+    return value.toFixed(1).replace(/\.0$/, '');
+}
+
 export function GetAgeWithMonth(date:Date)
 {
     const now = new Date();

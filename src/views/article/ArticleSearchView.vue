@@ -27,7 +27,7 @@
                                 <el-icon class="meta-icon">
                                     <View />
                                 </el-icon>
-                                {{ formatCount(article.viewCount) }}
+                                {{ FormatCount(article.viewCount) }}
                             </span>
                             <button type="button" class="meta-item meta-action" :class="{ 'is-active': article.liked }"
                                 :title="article.liked ? '取消点赞' : '点赞'" :aria-pressed="Boolean(article.liked)"
@@ -35,7 +35,7 @@
                                 <el-icon class="meta-icon">
                                     <ThumbUpIcon />
                                 </el-icon>
-                                {{ formatCount(article.likeCount) }}
+                                {{ FormatCount(article.likeCount) }}
                             </button>
                             <button type="button" class="meta-item meta-action" :class="{ 'is-active': article.disliked }"
                                 :title="article.disliked ? '取消点踩' : '点踩'" :aria-pressed="Boolean(article.disliked)"
@@ -43,13 +43,13 @@
                                 <el-icon class="meta-icon">
                                     <ThumbDownIcon />
                                 </el-icon>
-                                {{ formatCount(article.dislikeCount) }}
+                                {{ FormatCount(article.dislikeCount) }}
                             </button>
                             <span class="meta-item" title="评论">
                                 <el-icon class="meta-icon">
                                     <ChatDotRound />
                                 </el-icon>
-                                {{ formatCount(article.commentCount) }}
+                                {{ FormatCount(article.commentCount) }}
                             </span>
                             <button type="button" class="meta-item meta-action"
                                 :class="{ 'is-active': article.collected }"
@@ -59,7 +59,7 @@
                                     <StarFilled v-if="article.collected" />
                                     <Star v-else />
                                 </el-icon>
-                                {{ formatCount(article.collectCount) }}
+                                {{ FormatCount(article.collectCount) }}
                             </button>
                             <div class="article-author">
                                 <el-image class="author-avatar" :src="getSource(article.authorAvatar, 'Images')" />
@@ -107,7 +107,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import { SearchArticles, type ArticleSearchItem } from '../../api/article.ts';
-import { DefaultArticleCover } from '../../modules/Common.ts';
+import { DefaultArticleCover, FormatCount } from '../../modules/Common.ts';
 import { getSource, type Pagination } from '../../modules/Request.ts';
 import { Route } from '../../modules/Route.ts';
 
@@ -223,13 +223,6 @@ function handleItemKeydown(event: KeyboardEvent, article: ArticleSearchItem) {
 
 function goHome() {
     router.push('/index').catch(() => undefined);
-}
-
-function formatCount(value?: number) {
-    const count = value ?? 0;
-    if (count >= 10000) return `${(count / 10000).toFixed(1)}w`;
-    if (count >= 1000) return `${(count / 1000).toFixed(1)}k`;
-    return `${count}`;
 }
 
 function formatDate(value?: string | null) {

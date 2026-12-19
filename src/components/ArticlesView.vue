@@ -26,7 +26,7 @@
                                 <el-icon class="meta-icon">
                                     <View />
                                 </el-icon>
-                                {{ formatCount(article.viewCount) }}
+                                {{ FormatCount(article.viewCount) }}
                             </span>
                             <button type="button" class="meta-item meta-action" :class="{ 'is-active': article.liked }"
                                 :title="article.liked ? '取消点赞' : '点赞'" :aria-pressed="Boolean(article.liked)"
@@ -34,7 +34,7 @@
                                 <el-icon class="meta-icon">
                                     <ThumbUpIcon />
                                 </el-icon>
-                                {{ formatCount(article.likeCount) }}
+                                {{ FormatCount(article.likeCount) }}
                             </button>
                             <button v-if="article.dislikeCount != null" type="button"
                                 class="meta-item meta-action" :class="{ 'is-active': article.disliked }"
@@ -43,14 +43,15 @@
                                 <el-icon class="meta-icon">
                                     <ThumbDownIcon />
                                 </el-icon>
-                                {{ formatCount(article.dislikeCount) }}
+                                {{ FormatCount(article.dislikeCount) }}
                             </button>
-                            <span v-if="article.commentCount != null" class="meta-item" title="评论">
+                            <button v-if="article.commentCount != null" type="button"
+                                class="meta-item meta-action" title="查看评论" @click.stop="openComments(article)">
                                 <el-icon class="meta-icon">
                                     <ChatDotRound />
                                 </el-icon>
-                                {{ formatCount(article.commentCount) }}
-                            </span>
+                                {{ FormatCount(article.commentCount) }}
+                            </button>
                             <button type="button" class="meta-item meta-action"
                                 :class="{ 'is-active': article.collected }"
                                 :title="article.collected ? '取消收藏' : '收藏'"
@@ -59,7 +60,7 @@
                                     <StarFilled v-if="article.collected" />
                                     <Star v-else />
                                 </el-icon>
-                                {{ formatCount(article.collectCount) }}
+                                {{ FormatCount(article.collectCount) }}
                             </button>
                         </div>
                     </div>
@@ -113,7 +114,8 @@ import {
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { ArticleListItem, UserArticleQuery } from '../api/article.ts';
 import { getSource, type Pagination } from '../modules/Request.ts';
-import { DefaultArticleCover } from '../modules/Common.ts';
+import { DefaultArticleCover, FormatCount } from '../modules/Common.ts';
+import { Route } from '../modules/Route.ts';
 
 /**
  * 文章列表：articles 为外部数据源（Pagination<T>），query 为查询条件；
@@ -256,19 +258,16 @@ function handleItemKeydown(event: KeyboardEvent, article: ArticleListItem) {
     emit('article-click', article);
 }
 
+function openComments(article: ArticleListItem) {
+    Route.open(`/article/detail/${article.articleId}#comments`);
+}
+
 function handleCreate() {
     emit('create');
 }
 
 function handleDelete(article: ArticleListItem) {
     emit('delete', article);
-}
-
-function formatCount(value?: number) {
-    const count = value ?? 0;
-    if (count >= 10000) return `${(count / 10000).toFixed(1)}w`;
-    if (count >= 1000) return `${(count / 1000).toFixed(1)}k`;
-    return `${count}`;
 }
 
 function formatTime(value?: string | Date) {
