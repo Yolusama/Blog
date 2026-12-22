@@ -104,7 +104,7 @@ import {
     type ArticleListItem,
     type UserArticleQuery,
 } from '../../api/article.ts';
-import { getSource, type Pagination } from '../../modules/Request.ts';
+import { getSource, type PageResult } from '../../modules/Request.ts';
 import stateStorage from '../../modules/StateStorage.ts';
 import { GetUserprofile, type User, type UserProfile } from '../../api/user.ts';
 import { Route } from '../../modules/Route.ts';
@@ -155,10 +155,11 @@ const query = ref<UserArticleQuery>({
     page: 1,
     pageSize: 10,
 });
-const articles = ref<Pagination<ArticleListItem>>({
+const articles = ref<PageResult<ArticleListItem>>({
     page: 1,
     pageSize: 10,
     total: 0,
+    totalPage: 0,
     data: [],
 });
 
@@ -219,10 +220,11 @@ function loadArticles() {
                 ElMessage.error(res.message);
                 return;
             }
-            articles.value = (res.data as Pagination<ArticleListItem>) ?? {
+            articles.value = (res.data as PageResult<ArticleListItem>) ?? {
                 page: query.value.page,
                 pageSize: query.value.pageSize,
                 total: 0,
+                totalPage: 0,
                 data: [],
             };
         })

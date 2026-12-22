@@ -19,7 +19,7 @@ import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { GetRecentArticles, type ArticleListItem } from '../api/article';
-import type { BasePageQuery, Pagination } from '../modules/Request';
+import type { BasePageQuery, PageResult } from '../modules/Request';
 import ArticleRanking from '../components/ArticleRanking.vue';
 import AppHeader from '../components/AppHeader.vue';
 import { Route } from '../modules/Route.ts';
@@ -39,10 +39,11 @@ const articleQuery = ref<BasePageQuery>({
     pageSize: 10,
 });
 const articlesLoading = ref(false);
-const articles = ref<Pagination<ArticleListItem>>({
+const articles = ref<PageResult<ArticleListItem>>({
     page: 1,
     pageSize: 10,
     total: 0,
+    totalPage: 0,
     data: [],
 });
 
@@ -64,6 +65,7 @@ async function loadArticles(query = articleQuery.value) {
             page: query.page,
             pageSize: query.pageSize,
             total: 0,
+            totalPage: 0,
             data: [],
         };
         articles.value = data;

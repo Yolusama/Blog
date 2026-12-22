@@ -55,10 +55,11 @@ export class HttpRequest {
   }
 }
 
-export type Pagination<T> = {
+export type PageResult<T> = {
   page: number;
   pageSize: number;
   total: number;
+  totalPage: number;
   data: T[];
 }
 

@@ -108,7 +108,7 @@ import { useRoute, useRouter } from 'vue-router';
 import AppHeader from '../../components/AppHeader.vue';
 import { SearchArticles, type ArticleSearchItem } from '../../api/article.ts';
 import { DefaultArticleCover, FormatCount } from '../../modules/Common.ts';
-import { getSource, type Pagination } from '../../modules/Request.ts';
+import { getSource, type PageResult } from '../../modules/Request.ts';
 import { Route } from '../../modules/Route.ts';
 
 const pageSize = 10;
@@ -122,9 +122,10 @@ const keyword = computed(() => String(route.query.q ?? '').trim());
 const scrollRef = ref<HTMLDivElement>();
 const articles = ref<ArticleSearchItem[]>([]);
 const total = ref(0);
+const totalPage = ref(0);
 const loading = ref(false);
 const reachEndVisible = ref(false);
-const hasMore = computed(() => articles.value.length < total.value);
+const hasMore = computed(() => loadedPage < totalPage.value);
 
 const emptyDescription = computed(() => (keyword.value
     ? '没有找到相关文章，换个关键字试试'
@@ -138,6 +139,7 @@ let reachEndTimer: ReturnType<typeof setTimeout> | undefined;
 watch(keyword, () => {
     articles.value = [];
     total.value = 0;
+    totalPage.value = 0;
     loadedPage = 0;
     reachEndVisible.value = false;
     scrollToTop();
@@ -163,11 +165,12 @@ async function loadPage(page: number, reset: boolean) {
             ElMessage.error(res.message);
             return;
         }
-        const data = (res.data ?? {}) as Pagination<ArticleSearchItem>;
+        const data = (res.data ?? {}) as PageResult<ArticleSearchItem>;
         const list = Array.isArray(data.data) ? data.data : [];
         articles.value = reset ? list : [...articles.value, ...list];
         total.value = data.total ?? articles.value.length;
-        loadedPage = page;
+        totalPage.value = data.totalPage ?? 0;
+        loadedPage = data.page ?? page;
     } catch (error) {
         if (currentRequest === requestId) {
             ElMessage.error(error instanceof Error ? error.message : '文章搜索失败');

@@ -12,8 +12,9 @@ import type { User } from '../api/user'
 const HUB_URL = `${baseUrl}/ws-hub`
 /** 服务端推送消息时调用的方法名。 */
 const RECEIVE_NOTIFY = 'ReceiveNotify'
-/** 首次连接失败后的重试间隔（毫秒）；断线重连由 withAutomaticReconnect 负责。 */
-const START_RETRY_DELAYS = [0, 2000, 5000, 10000, 30000]
+const RECEIVE_MESSAGE = 'ReceiveMessage'
+/** 首次连接及断线重连的间隔（毫秒）；数组耗尽后停止重试。 */
+const RETRY_DELAYS = [0, 2000, 5000, 10000, 30000]
 
 export type NotificationMessageHandler = (payload: unknown) => void
 
@@ -29,13 +30,16 @@ function getConnection(): HubConnection {
             // 每次握手/重连时重新取 token，登录态刷新后无需重建连接
             accessTokenFactory: () => stateStorage.get<User>('User')?.token ?? '',
         })
-        .withAutomaticReconnect()
+        .withAutomaticReconnect(RETRY_DELAYS)
         .configureLogging(LogLevel.Warning)
         .build()
     connection.on(RECEIVE_NOTIFY, (payload: unknown) => {
         for (const handler of handlers) {
             handler(payload)
         }
+    })
+    connection.on(RECEIVE_MESSAGE,(payload:unknown)=>{
+
     })
     return connection
 }
@@ -45,7 +49,7 @@ function sleep(ms: number) {
 }
 
 async function startConnection(target: HubConnection): Promise<void> {
-    for (const delay of START_RETRY_DELAYS) {
+    for (const delay of RETRY_DELAYS) {
         if (stopRequested || connection !== target) return
         if (delay > 0) await sleep(delay)
         if (stopRequested || connection !== target) return

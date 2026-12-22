@@ -113,17 +113,17 @@ import {
 } from '../modules/ArticleInteraction.ts';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { ArticleListItem, UserArticleQuery } from '../api/article.ts';
-import { getSource, type Pagination } from '../modules/Request.ts';
+import { getSource, type PageResult } from '../modules/Request.ts';
 import { DefaultArticleCover, FormatCount } from '../modules/Common.ts';
 import { Route } from '../modules/Route.ts';
 
 /**
- * 文章列表：articles 为外部数据源（Pagination<T>），query 为查询条件；
+ * 文章列表：articles 为外部数据源（PageResult<T>），query 为查询条件；
  * usePagination 为 true 时使用分页器，否则滚动到底部时通过 change 事件请求下一页并追加数据，
  * 筛选条件变化时重置为第一页；withUserCreation 为 true 时展示编辑/删除操作，height 控制列表容器高度。
  */
 const props = withDefaults(defineProps<{
-    articles: Pagination<ArticleListItem>;
+    articles: PageResult<ArticleListItem>;
     query: UserArticleQuery;
     usePagination?: boolean;
     loading?: boolean;
@@ -154,7 +154,7 @@ const heightValue = computed(() =>
     typeof props.height === 'number' ? `${props.height}px` : props.height,
 );
 
-const hasMore = computed(() => props.articles.data.length < props.articles.total);
+const hasMore = computed(() => props.articles.page < props.articles.totalPage);
 
 const queryKey = computed(() => [
     props.query.userId,

@@ -74,7 +74,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { Loading } from '@element-plus/icons-vue';
 import AppHeader from '../../components/AppHeader.vue';
-import { getSource, type Pagination } from '../../modules/Request.ts';
+import { getSource, type PageResult } from '../../modules/Request.ts';
 import {
     GetMessages,
     MarkAllMessagesRead,
@@ -108,13 +108,13 @@ const messages = ref<MessageItem[]>([]);
 const loading = ref(false);
 const markingAll = ref(false);
 const page = ref(1);
-const total = ref(0);
+const totalPage = ref(0);
 const scrollRef = ref<HTMLDivElement | null>(null);
 
 const activeLabel = computed(
     () => categories.find(item => item.type === activeType.value)?.label ?? '全部消息'
 );
-const reachEnd = computed(() => messages.value.length >= total.value);
+const reachEnd = computed(() => page.value >= totalPage.value);
 
 watch(activeType, () => {
     loadMessages();
@@ -159,11 +159,11 @@ async function loadMessages(append = false) {
             ElMessage.error(res.message);
             return;
         }
-        const result = res.data as Pagination<MessageItem>;
+        const result = res.data as PageResult<MessageItem>;
         const list = result?.data ?? [];
         messages.value = append ? [...messages.value, ...list] : list;
-        total.value = result?.total ?? messages.value.length;
-        page.value = nextPage;
+        totalPage.value = result?.totalPage ?? 0;
+        page.value = result?.page ?? nextPage;
     } catch (error) {
         ElMessage.error(error instanceof Error ? error.message : '消息加载失败');
     } finally {

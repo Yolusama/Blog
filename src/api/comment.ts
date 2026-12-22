@@ -1,4 +1,4 @@
-import request, { type BasePageQuery } from '../modules/Request';
+import request, { type BasePageQuery, type PageResult } from '../modules/Request';
 
 export interface ArticleCommentQuery extends BasePageQuery {
     articleId: string;
@@ -16,6 +16,7 @@ export interface ArticleCommentBaseVO {
     commentUserName: string;
     commentUserAvatar: string;
     commentUserId: number;
+    isAuthor: boolean;
     likeCount: number;
     dislikeCount: number;
     commentResponseCount: number;
@@ -27,6 +28,7 @@ export interface ArticleCommentBaseVO {
 
 export interface ArticleCommentVO extends ArticleCommentBaseVO {
     subComments: ArticleCommentBaseVO[];
+    subCommentsPage?: PageResult<ArticleCommentBaseVO>;
 }
 
 export interface ArticleCommentDTO {
@@ -35,6 +37,7 @@ export interface ArticleCommentDTO {
     content: string;
     rootId: number;
     commentToId?: number | null;
+    referenceCommentContent?: string;
 }
 
 export function GetArticleComments(query: ArticleCommentQuery) {

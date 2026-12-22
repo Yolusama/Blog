@@ -85,3 +85,7 @@ export function ChangeAvatar(profile: UserProfileDTO) {
     if (profile.avatarFile) formData.append('AvatarFile', profile.avatarFile);
     return request.post('api/User/ChangeAvatar', formData);
 }
+
+export async function HeatbeatWith(token: string, userId: number) {
+    return await request.post('api/User/HeartbeatWith', { token, userId });
+}

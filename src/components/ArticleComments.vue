@@ -25,7 +25,12 @@
                     {{ (comment.commentUserName || '?').slice(0, 1) }}
                 </el-avatar>
                 <div class="comment-main">
-                    <div class="comment-author">{{ comment.commentUserName || '匿名用户' }}</div>
+                    <div class="comment-author">
+                        <span>{{ comment.commentUserName || '匿名用户' }}</span>
+                        <el-tag v-if="comment.isAuthor" class="author-badge" type="danger" effect="plain" size="small">
+                            作者
+                        </el-tag>
+                    </div>
                     <p class="comment-content">{{ comment.commentContent }}</p>
                     <div class="comment-meta">
                         <time>{{ formatCommentTime(comment.commentTime) }}</time>
@@ -44,24 +49,34 @@
                         <div v-if="!isExpanded(comment) && getPreviewComments(comment).length"
                             class="subcomment-preview">
                             <p v-for="reply in getPreviewComments(comment)" :key="reply.commentId">
+                                <el-avatar :size="22" :src="avatarUrl(reply.commentUserAvatar)" class="preview-avatar">
+                                    {{ (reply.commentUserName || '?').slice(0, 1) }}
+                                </el-avatar>
                                 <span class="preview-author">{{ reply.commentUserName || '匿名用户' }}</span>
-                                {{ reply.commentContent }}
+                                <el-tag v-if="reply.isAuthor" class="author-badge" type="danger" effect="plain" size="small">
+                                    作者
+                                </el-tag>
+                                <span class="preview-content">{{ reply.commentContent }}</span>
                             </p>
                         </div>
-                        <button class="replies-toggle" type="button" @click="toggleReplies(comment)">
-                            {{ isExpanded(comment) ? '收起回复' : `共${comment.commentResponseCount}条回复，点击查看` }}
+                        <button v-if="!isExpanded(comment) || getChildPage(comment).page === 0"
+                            class="replies-toggle" type="button" @click="toggleReplies(comment)">
+                            <template v-if="isExpanded(comment)">收起回复</template>
+                            <template v-else>
+                                共<span class="reply-count">{{ comment.commentResponseCount }}</span>条回复，点击查看
+                            </template>
                         </button>
 
                         <div v-if="isExpanded(comment)" class="subcomment-list">
-                            <div v-if="getChildState(comment).loading && getChildState(comment).page.page === 0"
+                            <div v-if="getChildState(comment).loading && getChildPage(comment).page === 0"
                                 class="subcomment-state">回复加载中...</div>
-                            <div v-else-if="getChildState(comment).error && getChildState(comment).page.page === 0"
+                            <div v-else-if="getChildState(comment).error && getChildPage(comment).page === 0"
                                 class="subcomment-state subcomment-error">
                                 回复加载失败
                                 <el-button link type="primary" @click="loadSubComments(comment, 1)">重试</el-button>
                             </div>
 
-                            <template v-for="reply in getChildState(comment).page.data" :key="reply.commentId">
+                            <template v-for="reply in getChildPage(comment).data" :key="reply.commentId">
                                 <article class="subcomment-item">
                                     <el-avatar :size="30" :src="avatarUrl(reply.commentUserAvatar)" class="subcomment-avatar">
                                         {{ (reply.commentUserName || '?').slice(0, 1) }}
@@ -69,6 +84,9 @@
                                     <div class="subcomment-main">
                                         <div class="subcomment-line">
                                             <span class="subcomment-author">{{ reply.commentUserName || '匿名用户' }}</span>
+                                            <el-tag v-if="reply.isAuthor" class="author-badge" type="danger" effect="plain" size="small">
+                                                作者
+                                            </el-tag>
                                             <span v-if="reply.commentToId != null" class="reply-target">
                                                 回复
                                                 <a v-if="reply.commentToUserId > 0"
@@ -104,25 +122,33 @@
                                     :placeholder="replyPlaceholder"
                                     submit-label="发布"
                                     :submitting="replySubmitting"
-                                    autofocus
                                     @submit="submitReply"
                                 />
                             </template>
 
-                            <div v-if="getChildState(comment).page.page > 0"
-                                v-load-more="() => loadMoreSubComments(comment)" class="infinite-sentinel subcomment-sentinel">
+                            <div v-if="getChildPage(comment).page > 0" class="subcomment-pagination">
+                                <span v-if="getChildPage(comment).totalPage > 0">
+                                    共{{ getChildPage(comment).totalPage }}页
+                                </span>
+                                <el-pagination
+                                    v-if="getChildPage(comment).totalPage > 1"
+                                    :current-page="getChildPage(comment).page"
+                                    :page-count="getChildPage(comment).totalPage"
+                                    layout="prev, pager, next"
+                                    prev-text="上一页"
+                                    next-text="下一页"
+                                    :disabled="getChildState(comment).loading"
+                                    @current-change="handleSubCommentPageChange(comment, $event)"
+                                />
+                                <span v-if="getChildState(comment).loading" class="subcomment-loading">回复加载中...</span>
                                 <span v-if="getChildState(comment).error" class="subcomment-error">
                                     加载失败
                                     <el-button link type="primary"
-                                        @click.stop="loadSubComments(comment, getChildState(comment).page.page + 1)">
+                                        @click="loadSubComments(comment, getChildState(comment).requestedPage)">
                                         重试
                                     </el-button>
                                 </span>
-                                <span v-else-if="getChildState(comment).loading">回复加载中...</span>
-                                <span v-else-if="getChildState(comment).page.data.length < getChildState(comment).page.total">
-                                    滚动加载更多回复
-                                </span>
-                                <span v-else>没有更多了</span>
+                                <button class="replies-toggle" type="button" @click="toggleReplies(comment)">收起</button>
                             </div>
                         </div>
                     </template>
@@ -134,7 +160,6 @@
                         :placeholder="replyPlaceholder"
                         submit-label="发布"
                         :submitting="replySubmitting"
-                        autofocus
                         @submit="submitReply"
                     />
                 </div>
@@ -159,7 +184,7 @@ import { computed, ref, watch, type Directive } from 'vue';
 import { ElMessage } from 'element-plus';
 import { GetArticleComments, WriteComment } from '../api/comment';
 import type { ArticleCommentBaseVO, ArticleCommentQuery, ArticleCommentVO } from '../api/comment';
-import { getSource, type Pagination } from '../modules/Request';
+import { getSource, type PageResult } from '../modules/Request';
 import { FormatCount } from '../modules/Common';
 import type { User } from '../api/user';
 import stateStorage from '../modules/StateStorage';
@@ -168,11 +193,11 @@ import ThumbDownIcon from './icons/ThumbDownIcon.vue';
 import ThumbUpIcon from './icons/ThumbUpIcon.vue';
 
 interface ChildCommentState {
-    page: Pagination<ArticleCommentBaseVO>;
     loading: boolean;
     error: boolean;
     loaded: boolean;
     requestId: number;
+    requestedPage: number;
 }
 
 const loadMoreHandlers = new WeakMap<HTMLElement, () => void>();
@@ -211,6 +236,7 @@ interface ReplyTarget {
     rootId: number;
     commentToId: number;
     userName: string;
+    referenceCommentContent: string;
 }
 
 const commentDraft = ref('');
@@ -226,10 +252,11 @@ const query = ref<ArticleCommentQuery>({
     pageSize: 10,
     userId: stateStorage.get<User>('User')?.userId ?? 0,
 });
-const comments = ref<Pagination<ArticleCommentVO>>({
+const comments = ref<PageResult<ArticleCommentVO>>({
     page: 1,
     pageSize: 10,
     total: 0,
+    totalPage: 0,
     data: [],
 });
 const childStates = ref<Record<string, ChildCommentState>>({});
@@ -237,12 +264,12 @@ const expandedComments = ref<Record<string, boolean>>({});
 const loading = ref(false);
 const loadError = ref(false);
 const rootLoadMoreError = ref(false);
-const hasMoreComments = computed(() => comments.value.data.length < comments.value.total);
+const hasMoreComments = computed(() => comments.value.page < comments.value.totalPage);
 let requestId = 0;
 
 watch(() => props.articleId, (articleId) => {
     query.value = { ...query.value, articleId, page: 1 };
-    comments.value = { page: 1, pageSize: query.value.pageSize, total: 0, data: [] };
+    comments.value = { page: 1, pageSize: query.value.pageSize, total: 0, totalPage: 0, data: [] };
     childStates.value = {};
     expandedComments.value = {};
     rootLoadMoreError.value = false;
@@ -273,14 +300,28 @@ async function loadComments(page: number) {
             return;
         }
 
-        const data = result.data as Pagination<ArticleCommentVO> | undefined;
+        const data = result.data as PageResult<ArticleCommentVO> | undefined;
         if (!isPagination(data) || (data.total > 0 && data.data.length === 0)) {
             throw new Error('根评论接口返回的数据格式无效');
         }
+        const commentsWithChildPages = data.data.map((comment) => {
+            const preview = Array.isArray(comment.subComments) ? comment.subComments.slice(0, 3) : [];
+            return {
+                ...comment,
+                subComments: Array.isArray(comment.subComments) ? comment.subComments : [],
+                subCommentsPage: {
+                    page: 0,
+                    pageSize: 20,
+                    total: comment.commentResponseCount,
+                    totalPage: Math.ceil(comment.commentResponseCount / 20),
+                    data: preview,
+                },
+            };
+        });
         const existingIds = new Set(comments.value.data.map((comment) => comment.commentId));
         const newComments = page === 1
-            ? data.data
-            : data.data.filter((comment) => !existingIds.has(comment.commentId));
+            ? commentsWithChildPages
+            : commentsWithChildPages.filter((comment) => !existingIds.has(comment.commentId));
         comments.value = {
             ...data,
             page: data.page,
@@ -289,18 +330,12 @@ async function loadComments(page: number) {
         };
         query.value = { ...query.value, page: data.page, pageSize: 10 };
         const newChildStates = Object.fromEntries(data.data.map((comment) => {
-            const preview = Array.isArray(comment.subComments) ? comment.subComments.slice(0, 3) : [];
             return [String(comment.commentId), {
-                page: {
-                    page: 0,
-                    pageSize: 20,
-                    total: comment.commentResponseCount,
-                    data: preview,
-                },
                 loading: false,
                 error: false,
                 loaded: false,
                 requestId: 0,
+                requestedPage: 1,
             }];
         }));
         childStates.value = page === 1
@@ -332,20 +367,31 @@ function retryMoreComments() {
     void loadComments(comments.value.page + 1);
 }
 
-function isPagination<T>(value: unknown): value is Pagination<T> {
+function isPagination<T>(value: unknown): value is PageResult<T> {
     if (!value || typeof value !== 'object') return false;
-    const page = value as Pagination<T>;
+    const page = value as PageResult<T>;
     return Array.isArray(page.data) && typeof page.total === 'number'
+        && typeof page.totalPage === 'number'
         && typeof page.page === 'number' && typeof page.pageSize === 'number';
 }
 
 function getChildState(comment: ArticleCommentVO) {
     return childStates.value[String(comment.commentId)] ?? {
-        page: { page: 0, pageSize: 20, total: 0, data: [] },
         loading: false,
         error: false,
         loaded: false,
         requestId: 0,
+        requestedPage: 1,
+    };
+}
+
+function getChildPage(comment: ArticleCommentVO): PageResult<ArticleCommentBaseVO> {
+    return comment.subCommentsPage ?? {
+        page: 0,
+        pageSize: 20,
+        total: comment.commentResponseCount,
+        totalPage: Math.ceil(comment.commentResponseCount / 20),
+        data: getPreviewComments(comment),
     };
 }
 
@@ -370,11 +416,17 @@ function toggleReplies(comment: ArticleCommentVO) {
     }
 }
 
+function handleSubCommentPageChange(comment: ArticleCommentVO, page: number) {
+    void loadSubComments(comment, page);
+}
+
 async function loadSubComments(comment: ArticleCommentVO, page = 1) {
     const state = getChildState(comment);
     if (state.loading) return;
-    if (page > 1 && state.page.data.length >= state.page.total) return;
+    const currentPage = getChildPage(comment);
+    if (currentPage.page > 0 && page > currentPage.totalPage) return;
     const currentRequestId = ++state.requestId;
+    state.requestedPage = page;
     state.loading = true;
     state.error = false;
     try {
@@ -391,19 +443,15 @@ async function loadSubComments(comment: ArticleCommentVO, page = 1) {
             return;
         }
 
-        const data = result.data as Pagination<ArticleCommentBaseVO> | undefined;
+        const data = result.data as PageResult<ArticleCommentBaseVO> | undefined;
         if (!isPagination(data) || (data.total > 0 && data.data.length === 0)) {
             throw new Error('子评论接口返回的数据格式无效');
         }
-        const existingIds = new Set(state.page.data.map((reply) => reply.commentId));
-        const replies = page === 1
-            ? data.data
-            : data.data.filter((reply) => !existingIds.has(reply.commentId));
-        state.page = {
+        comment.subCommentsPage = {
             ...data,
             page: data.page,
             pageSize: 20,
-            data: page === 1 ? replies : [...state.page.data, ...replies],
+            data: data.data,
         };
         if (page === 1) {
             comment.commentResponseCount = data.total;
@@ -419,12 +467,6 @@ async function loadSubComments(comment: ArticleCommentVO, page = 1) {
             state.loading = false;
         }
     }
-}
-
-function loadMoreSubComments(comment: ArticleCommentVO) {
-    const state = getChildState(comment);
-    if (state.loading || state.error || state.page.data.length >= state.page.total) return;
-    void loadSubComments(comment, Math.max(1, state.page.page + 1));
 }
 
 function avatarUrl(value?: string | null) {
@@ -465,6 +507,7 @@ function replyToComment(comment: ArticleCommentVO) {
         rootId: comment.commentId,
         commentToId: comment.commentId,
         userName: comment.commentUserName || '匿名用户',
+        referenceCommentContent: comment.commentContent,
     });
 }
 
@@ -473,6 +516,7 @@ function replyToSubComment(comment: ArticleCommentVO, reply: ArticleCommentBaseV
         rootId: comment.commentId,
         commentToId: reply.commentId,
         userName: reply.commentUserName || '匿名用户',
+        referenceCommentContent: reply.commentContent,
     });
 }
 
@@ -527,6 +571,7 @@ async function submitReply(content: string) {
             content,
             rootId: target.rootId,
             commentToId: target.commentToId,
+            referenceCommentContent: target.referenceCommentContent,
         });
         if (!result.success) {
             ElMessage.error(result.message || '回复发表失败');
@@ -661,6 +706,17 @@ async function refreshReplies(rootId: number) {
     font-size: 15px;
 }
 
+.comment-author {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.author-badge {
+    margin: 0 4px;
+    vertical-align: middle;
+}
+
 .comment-content {
     margin: 8px 0 12px;
     color: #30343a;
@@ -714,6 +770,7 @@ async function refreshReplies(rootId: number) {
     background: transparent;
     color: #9298a1;
     font: inherit;
+    font-size: 13px;
     cursor: pointer;
 }
 
@@ -726,15 +783,36 @@ async function refreshReplies(rootId: number) {
 }
 
 .subcomment-preview p {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     margin: 4px 0;
+    min-width: 0;
+}
+
+.preview-avatar {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+}
+
+.preview-author {
+    flex: none;
+    color: #646a73;
+}
+
+.preview-content {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.preview-author {
-    margin-right: 8px;
-    color: #646a73;
+.reply-count {
+    margin: 0 2px;
+    color: #fc5531;
+    font-weight: 600;
 }
 
 .replies-toggle:hover {
@@ -799,9 +877,27 @@ async function refreshReplies(rootId: number) {
     font-size: 13px;
 }
 
-.subcomment-sentinel {
-    min-height: 28px;
+.subcomment-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
     padding: 8px 0;
+    color: #9298a1;
+    font-size: 13px;
+}
+
+.subcomment-pagination :deep(.el-pagination) {
+    --el-pagination-font-size: 13px;
+}
+
+.subcomment-pagination .replies-toggle {
+    margin-top: 0;
+}
+
+.subcomment-loading {
+    color: #9298a1;
 }
 
 .subcomment-state {
