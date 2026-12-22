@@ -15,8 +15,14 @@ public class CustomIdProvider(IJwtService jwtService) : IUserIdProvider
         var token = httpContext.Request.Query[Constants.WSTokenHeader].ToString();
 
         if(string.IsNullOrEmpty(token)) throw new ServiceException("没有授权令牌",401);
-        var user = jwtService.Parse<UserJwtInfo>(token);
-
-        return user.UserId.ToString();
+        try
+        {
+            var user = jwtService.Parse<UserJwtInfo>(token);
+            return user.UserId.ToString();
+        }
+        catch (Exception e)
+        {
+           throw new ServiceException(e.Message);
+        }
     }
 }

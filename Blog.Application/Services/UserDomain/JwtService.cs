@@ -14,7 +14,7 @@ public class JwtService(JwtConfig config) : IJwtService
     {
         var type = payload.GetType();
         var claims = type.GetProperties()
-            .Select(e=>new Claim(e.Name, 
+            .Select(e => new Claim(e.Name,
                 e.GetValue(payload)?.ToString() ?? string.Empty))
             .ToList();
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config.SecretKey));
@@ -25,12 +25,13 @@ public class JwtService(JwtConfig config) : IJwtService
             claims: claims,
             expires: DateTime.Now.AddSeconds(expire.TotalSeconds),
             signingCredentials: credentials);
-        
+
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
     public T Parse<T>(string token)
     {
+        T result;
         new JwtSecurityTokenHandler().ValidateToken(token, new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -47,7 +48,6 @@ public class JwtService(JwtConfig config) : IJwtService
             .Claims
             .ToDictionary(c => c.Type, c => c.Value);
         var type = typeof(T);
-        T result;
         var constructInfo = type.GetConstructors().OrderByDescending(x => x.GetParameters().Length)
             .FirstOrDefault();
         if (type.IsClass || constructInfo?.GetParameters().Length == 0)
@@ -65,7 +65,7 @@ public class JwtService(JwtConfig config) : IJwtService
         else
         {
             var values = new List<object>();
-       
+
             foreach (var property in type.GetProperties())
             {
                 if (claims.TryGetValue(property.Name, out var value))
@@ -74,36 +74,38 @@ public class JwtService(JwtConfig config) : IJwtService
                     values.Add(transformedValue);
                 }
             }
+
             result = (T)constructInfo.Invoke(values.ToArray());
         }
 
         return result;
     }
-    
-    private object BaseTypeValueTransform(string value,Type type)
+
+    private object BaseTypeValueTransform(string value, Type type)
     {
-        if(type == typeof(string))
+        if (type == typeof(string))
             return value;
         else if (type == typeof(int))
         {
             if (int.TryParse(value, out var intValue))
                 return intValue;
         }
-        else if(type == typeof(long))
+        else if (type == typeof(long))
         {
             if (long.TryParse(value, out var longValue))
                 return longValue;
         }
-        else if(type == typeof(bool))
+        else if (type == typeof(bool))
         {
             if (bool.TryParse(value, out var boolValue))
                 return boolValue;
         }
-        else if(type == typeof(double))
+        else if (type == typeof(double))
         {
             if (double.TryParse(value, out var doubleValue))
                 return doubleValue;
         }
+
         return null;
     }
 }

@@ -20,4 +20,5 @@ public class ArticleCommentBaseVO
     public bool Disliked { get; set; }
     public long CommentRootId {get; set;}
     public DateTime? CommentTime {get; set;}
+    public bool IsAuthor { get; set; }
 }

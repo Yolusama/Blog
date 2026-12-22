@@ -66,15 +66,23 @@ public class UserLoginService(
         var userInfo = jwtService.Parse<UserJwtInfo>(verifyTokenDto.Token);
         if(userInfo.UserId != verifyTokenDto.UserId)
             throw new ServiceException("令牌用户ID不匹配", 401);
-        var token = await redis.GetAsync<string>(key);
-        var res = token == verifyTokenDto.Token;
-        if (res)
+        try
         {
-            var user = userRepository.NoTracking.First(u => u.Id == verifyTokenDto.UserId);
-            user.LastLoginTime = DateTime.Now;
-            userRepository.Update(user);
+            var token = await redis.GetAsync<string>(key);
+            var res = token == verifyTokenDto.Token;
+            if (res)
+            {
+                var user = userRepository.NoTracking.First(u => u.Id == verifyTokenDto.UserId);
+                user.LastLoginTime = DateTime.Now;
+                userRepository.Update(user);
+            }
+            return res;
         }
-        return res;
+        catch (Exception e)
+        {
+            throw new ServiceException(e.Message);
+        }
+     
     }
 
     public async Task Register(UserRegisterDTO registerDto)

@@ -12,11 +12,19 @@ public abstract class ProjectControllerBase : ControllerBase
     [NonAction]
     public UserJwtInfo GetCurrentUser()
     {
-        var jwtService = Request.HttpContext.RequestServices.GetRequiredService<IJwtService>();
-        var token = Request.Headers[Constants.TokenHeader].ToString().Replace("Bearer ", "");
-        if (string.IsNullOrEmpty(token))
-            throw new ServiceException("没有授权令牌",401);
-        return jwtService.Parse<UserJwtInfo>(token);
+        try
+        {
+            var jwtService = Request.HttpContext.RequestServices.GetRequiredService<IJwtService>();
+            var token = Request.Headers[Constants.TokenHeader].ToString().Replace("Bearer ", "");
+            if (string.IsNullOrEmpty(token))
+                throw new ServiceException("没有授权令牌",401);
+            return jwtService.Parse<UserJwtInfo>(token);
+        }
+        catch (Exception e)
+        {
+            throw new ServiceException(e.Message);
+        }
+
     }
 
     protected MQMessageModel<T> GetMQMsgModel<T>(T model)

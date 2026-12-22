@@ -12,5 +12,5 @@ public interface IArticleCommentService
 {
     public Task<long> WriteComment(ArticleCommentDTO commentDto,MQMessageModel<UserActionMessage> messageModel);
     public Task LikeOrDislikeComment(long commentId,LikeOrDislikeEnum type,MQMessageModel<UserActionMessage> model);
-    public Task<BasePageQueryResult<ArticleCommentBaseVO>> GetArticleComments(ArticleCommentQuery query);
+    public Task<BasePageQueryResult<ArticleCommentVO>> GetArticleComments(ArticleCommentQuery query);
 }

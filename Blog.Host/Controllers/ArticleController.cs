@@ -152,8 +152,7 @@ public class ArticleController(IArticleService articleService,
     
     [Authorize]
     [HttpGet]
-    public async Task<BasePageQueryResult<ArticleCommentBaseVO>> GetArticleComments([FromQuery]ArticleCommentQuery query)
-
+    public async Task<BasePageQueryResult<ArticleCommentVO>> GetArticleComments([FromQuery]ArticleCommentQuery query)
     {
         return await articleCommentService.GetArticleComments(query);
     }

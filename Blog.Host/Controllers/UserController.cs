@@ -43,6 +43,14 @@ public class UserController(IUserLoginService userLoginService,IUserService user
         return await userLoginService.VerifyToken(verifyTokenDto);
     }
     
+      
+    [HttpPost]
+    [NoAuditLog]
+    public async Task<bool> HeartbeatWith([FromBody] UserVerifyTokenDTO verifyTokenDto)
+    {
+        return await userLoginService.VerifyToken(verifyTokenDto);
+    }
+    
     [HttpPost("{userId}")]
     public async Task Logout([FromRoute] int userId)
     {

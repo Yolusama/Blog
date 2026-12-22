@@ -45,15 +45,20 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         var user =await userRepository.NoTracking.FirstOrDefaultAsync(u => u.Id == comment.UserId);
         if(user == null)
             throw new ServiceException("用户不存在", HttpStatusCode.NotFound.IntValue());
+        var commentTo = 
+            await articleCommentRepository.NoTracking.FirstOrDefaultAsync(c => c.CommentToId == commentDto.CommentToId);
+        if (commentTo == null)
+            throw new ServiceException("原评论已被删除");
+        var receiveId = commentDto.CommentToId.HasValue ? commentTo.UserId : article.AuthorId;
         var message = new CommentMessage();
         message.IsRead = false;
         message.CommentId = comment.Id;
         message.SenderId = comment.UserId;
         message.SenderName = user.Nickname;
         message.SenderAvatar = user.Avatar;
-        message.ReceiverId = article.AuthorId;
+        message.ReceiverId = receiveId;
         message.Content = comment.Content;
-        message.ReferenceContent = commentDto.CommentContent;
+        message.ReferenceContent = commentDto.ReferenceCommentContent;
         var commentMessageModel = messageModel.ShallowCopy(new MQMessageModel<CommentMessage>(), (src, dest) =>
         {
             dest.Body = message;
@@ -72,10 +77,10 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         {
             NotificationDetailType =  typeDetail,
             SenderId = comment.UserId,
-            ReceiverId = article.AuthorId,
+            ReceiverId = receiveId,
             Content = comment.Content,
             ActionDesc = actionDesc
-        },comment.ArticleId);
+        },comment.CommentToId?.ToString() ?? article.Id);
         await commentMessageRepository.AddAsync(message);
         return comment.Id;
     }
@@ -131,13 +136,13 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         });
     }
 
-    public async Task<BasePageQueryResult<ArticleCommentBaseVO>> GetArticleComments(ArticleCommentQuery query)
+    public async Task<BasePageQueryResult<ArticleCommentVO>> GetArticleComments(ArticleCommentQuery query)
     {
         var articleCommentOptionsQuery = articleCommentOptionsRepository.NoTracking.Join(userRepository.NoTracking
             .Where(u => u.Status == UserStatus.Normal.IntValue() && u.Id == query.UserId),
             ac => ac.UserId, u => u.Id, (ac, u) => ac);
         var subCommentQuery = articleCommentRepository.NoTracking
-            .Where(c => c.RootId == ArticleComment.ArticleCommentRootId)
+            .Where(c => c.RootId != ArticleComment.ArticleCommentRootId)
             .GroupBy(c => c.RootId)
             .Select(g => new
             {
@@ -185,11 +190,16 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
             {
                 e.Comment,e.User,e.AricleCommentOptions,e.SubCommentOptions,CommentTo = ct
             })
-            .Select(e => new ArticleCommentBaseVO
+            .Join(articleRepository.NoTracking,e=>e.Comment.ArticleId,a=>a.Id, (e, a) =>new
+            {
+                e.Comment,e.User,e.AricleCommentOptions,e.SubCommentOptions,CommentTo = e.CommentTo,Article = a
+            })
+            .Select(e => new ArticleCommentVO
             {
                  ArticleId = e.Comment.ArticleId,
                  CommentRootId = e.Comment.RootId,
                  CommentId = e.Comment.Id,
+                 IsAuthor = e.Comment.UserId == e.Article.AuthorId,
                  CommentToId = e.Comment.CommentToId,
                  CommentContent = e.Comment.Content,
                  CommentTime = e.Comment.PostTime,
@@ -205,39 +215,39 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
                  CommentResponseCount =(int?) e.SubCommentOptions.CommentResponseCount ?? 0
             });
 
-        List<ArticleCommentBaseVO> res = [];
+        List<ArticleCommentVO> res = [];
         long total;
         if (query.RootCommentId == null)
         {
             var data = await dbQuery
+                .Where(c => c.CommentRootId == ArticleComment.ArticleCommentRootId)
                 .Count(out total)
                 .OrderByDescending(a => a.LikeCount)
                 .ThenByDescending(a => a.CommentTime)
                 .Page(query.Page, query.PageSize)
-                .Where(c => c.CommentRootId == ArticleComment.ArticleCommentRootId)
                 .ToListAsync();
             var commentRootIds = data.Select(e => e.CommentId).ToList();
             var subComments = await dbQuery
                 .Where(sc => commentRootIds.Contains(sc.CommentRootId))
                 .ToListAsync();
-            data.ForEach(e =>
-            {
-                var comment = e.ShallowCopy<ArticleCommentBaseVO,ArticleCommentVO>();
-                comment.SubComments = subComments
-                    .Where(s => s.CommentRootId == e.CommentId)
-                    .OrderByDescending(s=>s.LikeCount)
-                    .ThenByDescending(s=>s.CommentTime)
+            var subCommentLookup = subComments
+                .GroupBy(s => s.CommentRootId)
+                .ToDictionary(g => g.Key, g => g
+                    .OrderByDescending(s => s.LikeCount)
+                    .ThenByDescending(s => s.CommentTime)
                     .Take(3)
-                    .ToList();
-                res.Add(comment);
-            });
+                    .Cast<ArticleCommentBaseVO>()
+                    .ToList());
+            foreach (var comment in data)
+                comment.SubComments = subCommentLookup.GetValueOrDefault(comment.CommentId) ?? [];
+            res.AddRange(data);
         }
         else
         {
-            var data =await dbQuery
-                .Count(out total)
-                .Page(query.Page,query.PageSize)
+            var data = await dbQuery
                 .Where(c => c.CommentRootId == query.RootCommentId.Value)
+                .Count(out total)
+                .Page(query.Page, query.PageSize)
                 .ToListAsync();
             res.AddRange(data);
         }

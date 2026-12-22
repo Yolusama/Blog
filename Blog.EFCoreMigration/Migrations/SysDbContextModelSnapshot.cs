@@ -606,6 +606,9 @@ namespace Blog.EFCoreMigration.Migrations
                         .HasColumnType("bigint")
                         .HasComment("接收者Id");
 
+                    b.Property<string>("ReferenceContent")
+                        .HasColumnType("longtext");
+
                     b.Property<string>("SenderAvatar")
                         .IsRequired()
                         .HasMaxLength(100)
