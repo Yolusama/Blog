@@ -45,7 +45,7 @@ public class NotificationService(IFreeSql orm,
     public async Task Notify(int receiverId, NotificationType type, long messageId)
     {
         var result = await apiService.Post($"{NotificationUserActionUrl}/{receiverId}?" +
-                                           $"type=${type.IntValue()}&messageId={messageId}", receiverId);
+                                           $"type={type.IntValue()}&messageId={messageId}", receiverId);
         if(!result.Success)
             throw new Exception(result.Message);
     }
