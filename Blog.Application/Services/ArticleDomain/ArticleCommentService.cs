@@ -29,8 +29,8 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
     IMessageService messageService,
     IMQProducer mqProducer,
     RabbitMQConfig mqConfig,
-    ILogger<ArticleCommentService> logger,
-    IWebSocketService webSocketService) : IArticleCommentService
+    ILogger<ArticleCommentService> logger
+   ) : IArticleCommentService
 {
     public async Task<long> WriteComment(ArticleCommentDTO commentDto,MQMessageModel<UserActionMessage> messageModel)
     {
@@ -46,10 +46,10 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         if(user == null)
             throw new ServiceException("用户不存在", HttpStatusCode.NotFound.IntValue());
         var commentTo = 
-            await articleCommentRepository.NoTracking.FirstOrDefaultAsync(c => c.CommentToId == commentDto.CommentToId);
-        if (commentTo == null)
+            await articleCommentRepository.NoTracking.FirstOrDefaultAsync(c => c.Id == commentDto.CommentToId);
+        if (commentTo == null && commentDto.CommentToId.HasValue)
             throw new ServiceException("原评论已被删除");
-        var receiveId = commentDto.CommentToId.HasValue ? commentTo.UserId : article.AuthorId;
+        var receiveId = commentDto.CommentToId.HasValue ? commentTo!.UserId : article.AuthorId;
         var message = new CommentMessage();
         message.IsRead = false;
         message.CommentId = comment.Id;
@@ -59,29 +59,35 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         message.ReceiverId = receiveId;
         message.Content = comment.Content;
         message.ReferenceContent = commentDto.ReferenceCommentContent;
-        var commentMessageModel = messageModel.ShallowCopy(new MQMessageModel<CommentMessage>(), (src, dest) =>
+        if (commentDto.UserId != article.AuthorId || commentDto.CommentToId.HasValue)
         {
-            dest.Body = message;
-            dest.ProduceTime = DateTime.Now;
-        });
-        await mqProducer.Produce(MQActions.MessageQueue, mqConfig.ClientProvideName,
-            MQActions.MessageCreateCommentMessage, commentMessageModel);
-        var typeDetail = comment.CommentToId.HasValue ? NotificationTypeDetail.CommentResponse : NotificationTypeDetail.ArticleComment;
-        var actionDesc = typeDetail switch
-        {
-            NotificationTypeDetail.CommentResponse => $"{user.Nickname}回复了你的评论",
-            NotificationTypeDetail.ArticleComment => $"{user.Nickname}评论你的文章：{article.Title}",
-            _ => string.Empty
-        };
-        await messageService.CreateUserActionMessage(messageModel,new UserActionMessageDTO
-        {
-            NotificationDetailType =  typeDetail,
-            SenderId = comment.UserId,
-            ReceiverId = receiveId,
-            Content = comment.Content,
-            ActionDesc = actionDesc
-        },comment.CommentToId?.ToString() ?? article.Id);
-        await commentMessageRepository.AddAsync(message);
+            var commentMessageModel = messageModel.ShallowCopy(new MQMessageModel<CommentMessage>(), (src, dest) =>
+            {
+                dest.Body = message;
+                dest.ProduceTime = DateTime.Now;
+            });
+            await mqProducer.Produce(MQActions.MessageQueue, mqConfig.ClientProvideName,
+                MQActions.MessageCreateCommentMessage, commentMessageModel);
+            var typeDetail = comment.CommentToId.HasValue
+                ? NotificationTypeDetail.CommentResponse
+                : NotificationTypeDetail.ArticleComment;
+            var actionDesc = typeDetail switch
+            {
+                NotificationTypeDetail.CommentResponse => $"{user.Nickname}回复了你的评论",
+                NotificationTypeDetail.ArticleComment => $"{user.Nickname}评论你的文章：{article.Title}",
+                _ => string.Empty
+            };
+            await messageService.CreateUserActionMessage(messageModel, new UserActionMessageDTO
+            {
+                NotificationDetailType = typeDetail,
+                SenderId = comment.UserId,
+                ReceiverId = receiveId,
+                SenderName = user.Nickname,
+                SenderAvatar = user.Avatar,
+                Content = comment.Content,
+                ActionDesc = actionDesc
+            }, comment.CommentToId?.ToString() ?? article.Id);
+        }
         return comment.Id;
     }
 
@@ -254,6 +260,26 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         
         return res.ToPagedResult(query.Page, query.PageSize, total);
     }
-    
-    
+
+    public async Task RemoveComment(long commentId)
+    {
+        var comment = await articleCommentRepository.All.FirstOrDefaultAsync(c=>c.Id == commentId);
+        if(comment == null)
+            throw new ServiceException("评论已不存在！",HttpStatusCode.NotFound.IntValue());
+        if (comment.RootId == ArticleComment.ArticleCommentRootId)
+        {
+            var subComments = await articleCommentRepository.All.Where(c => c.RootId == comment.Id).ToListAsync();
+            if(subComments.Count > 0)
+                articleCommentRepository.DeleteRange(subComments.ToArray());
+        }
+        articleCommentRepository.Delete(comment);
+    }
+
+    public async Task<long> GetRootCommentId(long commentId)
+    {
+        var comment = await articleCommentRepository.NoTracking.SingleOrDefaultAsync(c => c.Id == commentId);
+        if(comment == null)
+            throw new ServiceException("评论已不存在！",HttpStatusCode.NotFound.IntValue());
+        return comment.RootId == ArticleComment.ArticleCommentRootId ? comment.Id : comment.RootId;
+    }
 }

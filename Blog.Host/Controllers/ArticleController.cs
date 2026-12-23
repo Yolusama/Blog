@@ -156,4 +156,19 @@ public class ArticleController(IArticleService articleService,
     {
         return await articleCommentService.GetArticleComments(query);
     }
+
+    [Authorize]
+    [HttpDelete("{commentId}")]
+    [UnitOfWork]
+    public async Task RemoveComment([FromRoute] long commentId)
+    {
+        await articleCommentService.RemoveComment(commentId);
+    }
+
+    [Authorize]
+    [HttpGet("{commentId}")]
+    public async Task<long> GetArticleCommentRootId([FromRoute]long commentId)
+    {
+        return await articleCommentService.GetRootCommentId(commentId);
+    }
 }
