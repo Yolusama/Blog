@@ -1,4 +1,5 @@
 import request, { type BasePageQuery, type PageResult } from '../modules/Request';
+import type { LikeOrDislike } from './article';
 
 export interface ArticleCommentQuery extends BasePageQuery {
     articleId: string;
@@ -46,4 +47,14 @@ export function GetArticleComments(query: ArticleCommentQuery) {
 
 export function WriteComment(comment: ArticleCommentDTO) {
     return request.post('/api/Article/WriteComment', comment);
+}
+
+export function LikeOrDislikeComment(commentId:number,type:LikeOrDislike)
+{
+    return request.put(`/api/Article/LikeOrDislikeComment/${commentId}?type=${type}`);
+}
+
+export function RemoveComment(commentId:Number)
+{
+    return request.put(`/api/Article/RemoveComment/${commentId}`);
 }

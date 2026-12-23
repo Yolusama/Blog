@@ -34,30 +34,77 @@
                     <p class="comment-content">{{ comment.commentContent }}</p>
                     <div class="comment-meta">
                         <time>{{ formatCommentTime(comment.commentTime) }}</time>
-                        <span class="comment-reaction" :class="{ 'is-active': comment.liked }" title="点赞">
+                        <button class="comment-reaction" :class="{ 'is-active': comment.liked }" type="button"
+                            title="点赞" @click="toggleCommentReaction(comment, LikeOrDislike.Like)">
                             <ThumbUpIcon />
                             {{ FormatCount(comment.likeCount) }}
-                        </span>
-                        <span class="comment-reaction" :class="{ 'is-active': comment.disliked }" title="点踩">
+                        </button>
+                        <button class="comment-reaction" :class="{ 'is-active': comment.disliked }" type="button"
+                            title="点踩" @click="toggleCommentReaction(comment, LikeOrDislike.Dislike)">
                             <ThumbDownIcon />
                             {{ FormatCount(comment.dislikeCount) }}
-                        </span>
+                        </button>
                         <button class="comment-reply" type="button" @click="replyToComment(comment)">回复</button>
                     </div>
 
                     <template v-if="comment.commentResponseCount > 0">
                         <div v-if="!isExpanded(comment) && getPreviewComments(comment).length"
                             class="subcomment-preview">
-                            <p v-for="reply in getPreviewComments(comment)" :key="reply.commentId">
-                                <el-avatar :size="22" :src="avatarUrl(reply.commentUserAvatar)" class="preview-avatar">
-                                    {{ (reply.commentUserName || '?').slice(0, 1) }}
-                                </el-avatar>
-                                <span class="preview-author">{{ reply.commentUserName || '匿名用户' }}</span>
-                                <el-tag v-if="reply.isAuthor" class="author-badge" type="danger" effect="plain" size="small">
-                                    作者
-                                </el-tag>
-                                <span class="preview-content">{{ reply.commentContent }}</span>
-                            </p>
+                            <div v-for="reply in getPreviewComments(comment)" :key="reply.commentId"
+                                class="preview-item">
+                                <div class="preview-line">
+                                    <el-avatar :size="22" :src="avatarUrl(reply.commentUserAvatar)" class="preview-avatar">
+                                        {{ (reply.commentUserName || '?').slice(0, 1) }}
+                                    </el-avatar>
+                                    <span class="preview-author">{{ reply.commentUserName || '匿名用户' }}</span>
+                                    <el-tag v-if="reply.isAuthor" class="author-badge" type="danger" effect="plain" size="small">
+                                        作者
+                                    </el-tag>
+                                    <span class="preview-content">{{ reply.commentContent }}</span>
+                                    <el-dropdown class="comment-menu" trigger="click"
+                                        placement="bottom-end" popper-class="comment-menu-popper"
+                                        @command="handleCommentMenuCommand($event, comment, reply)">
+                                        <button class="comment-menu-trigger" type="button" title="评论操作"
+                                            aria-label="评论操作">
+                                            <el-icon class="comment-menu-icon">
+                                                <MoreFilled />
+                                            </el-icon>
+                                        </button>
+                                        <template #dropdown>
+                                            <el-dropdown-menu>
+                                                <el-dropdown-item command="copy-link">复制评论链接</el-dropdown-item>
+                                                <el-dropdown-item v-if="isOwnComment(reply)" command="remove">
+                                                    <span class="comment-menu-danger">删除</span>
+                                                </el-dropdown-item>
+                                            </el-dropdown-menu>
+                                        </template>
+                                    </el-dropdown>
+                                </div>
+                                <div class="comment-meta preview-meta">
+                                    <time>{{ formatCommentTime(reply.commentTime) }}</time>
+                                    <button class="comment-reaction" :class="{ 'is-active': reply.liked }" type="button"
+                                        title="点赞" @click="toggleCommentReaction(reply, LikeOrDislike.Like)">
+                                        <ThumbUpIcon />
+                                        {{ FormatCount(reply.likeCount) }}
+                                    </button>
+                                    <button class="comment-reaction" :class="{ 'is-active': reply.disliked }" type="button"
+                                        title="点踩" @click="toggleCommentReaction(reply, LikeOrDislike.Dislike)">
+                                        <ThumbDownIcon />
+                                        {{ FormatCount(reply.dislikeCount) }}
+                                    </button>
+                                    <button class="comment-reply" type="button"
+                                        @click="replyToSubComment(comment, reply)">回复</button>
+                                </div>
+                                <CommentComposer
+                                    v-if="isReplying(comment.commentId, reply.commentId) && !isExpanded(comment)"
+                                    v-model="replyDraft"
+                                    class="reply-composer preview-reply-composer"
+                                    :placeholder="replyPlaceholder"
+                                    submit-label="发布"
+                                    :submitting="replySubmitting"
+                                    @submit="submitReply"
+                                />
+                            </div>
                         </div>
                         <button v-if="!isExpanded(comment) || getChildPage(comment).page === 0"
                             class="replies-toggle" type="button" @click="toggleReplies(comment)">
@@ -100,20 +147,40 @@
                                         </div>
                                         <div class="comment-meta subcomment-meta">
                                             <time>{{ formatCommentTime(reply.commentTime) }}</time>
-                                            <span class="comment-reaction" :class="{ 'is-active': reply.liked }"
-                                                title="点赞">
+                                            <button class="comment-reaction" :class="{ 'is-active': reply.liked }"
+                                                type="button" title="点赞"
+                                                @click="toggleCommentReaction(reply, LikeOrDislike.Like)">
                                                 <ThumbUpIcon />
                                                 {{ FormatCount(reply.likeCount) }}
-                                            </span>
-                                            <span class="comment-reaction" :class="{ 'is-active': reply.disliked }"
-                                                title="点踩">
+                                            </button>
+                                            <button class="comment-reaction" :class="{ 'is-active': reply.disliked }"
+                                                type="button" title="点踩"
+                                                @click="toggleCommentReaction(reply, LikeOrDislike.Dislike)">
                                                 <ThumbDownIcon />
                                                 {{ FormatCount(reply.dislikeCount) }}
-                                            </span>
+                                            </button>
                                             <button class="comment-reply" type="button"
                                                 @click="replyToSubComment(comment, reply)">回复</button>
                                         </div>
                                     </div>
+                                    <el-dropdown class="comment-menu" trigger="click"
+                                        placement="bottom-end" popper-class="comment-menu-popper"
+                                        @command="handleCommentMenuCommand($event, comment, reply)">
+                                        <button class="comment-menu-trigger" type="button" title="评论操作"
+                                            aria-label="评论操作">
+                                            <el-icon class="comment-menu-icon">
+                                                <MoreFilled />
+                                            </el-icon>
+                                        </button>
+                                        <template #dropdown>
+                                            <el-dropdown-menu>
+                                                <el-dropdown-item command="copy-link">复制评论链接</el-dropdown-item>
+                                                <el-dropdown-item v-if="isOwnComment(reply)" command="remove">
+                                                    <span class="comment-menu-danger">删除</span>
+                                                </el-dropdown-item>
+                                            </el-dropdown-menu>
+                                        </template>
+                                    </el-dropdown>
                                 </article>
                                 <CommentComposer
                                     v-if="isReplying(comment.commentId, reply.commentId)"
@@ -163,6 +230,22 @@
                         @submit="submitReply"
                     />
                 </div>
+                <el-dropdown class="comment-menu" trigger="click" placement="bottom-end"
+                    popper-class="comment-menu-popper" @command="handleCommentMenuCommand($event, comment)">
+                    <button class="comment-menu-trigger" type="button" title="评论操作" aria-label="评论操作">
+                        <el-icon class="comment-menu-icon">
+                            <MoreFilled />
+                        </el-icon>
+                    </button>
+                    <template #dropdown>
+                        <el-dropdown-menu>
+                            <el-dropdown-item command="copy-link">复制评论链接</el-dropdown-item>
+                            <el-dropdown-item v-if="isOwnComment(comment)" command="remove">
+                                <span class="comment-menu-danger">删除</span>
+                            </el-dropdown-item>
+                        </el-dropdown-menu>
+                    </template>
+                </el-dropdown>
             </li>
         </ul>
 
@@ -181,9 +264,10 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, type Directive } from 'vue';
-import { ElMessage } from 'element-plus';
-import { GetArticleComments, WriteComment } from '../api/comment';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { GetArticleComments, LikeOrDislikeComment, RemoveComment, WriteComment } from '../api/comment';
 import type { ArticleCommentBaseVO, ArticleCommentQuery, ArticleCommentVO } from '../api/comment';
+import { LikeOrDislike } from '../api/article';
 import { getSource, type PageResult } from '../modules/Request';
 import { FormatCount } from '../modules/Common';
 import type { User } from '../api/user';
@@ -245,6 +329,7 @@ const replyTarget = ref<ReplyTarget | null>(null);
 const replyDraft = ref('');
 const replySubmitting = ref(false);
 const replyPlaceholder = computed(() => `回复 @${replyTarget.value?.userName ?? ''}：`);
+const currentUserId = stateStorage.get<User>('User')?.userId ?? 0;
 
 const query = ref<ArticleCommentQuery>({
     articleId: props.articleId,
@@ -487,6 +572,125 @@ function formatCommentTime(value?: string | null) {
     if (Number.isNaN(date.getTime())) return '';
     const pad = (part: number) => String(part).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+const reactionPending = new Set<string>();
+
+async function toggleCommentReaction(target: ArticleCommentBaseVO, type: LikeOrDislike) {
+    const key = `${target.commentId}:${type}`;
+    if (reactionPending.has(key)) return;
+    reactionPending.add(key);
+    try {
+        const result = await LikeOrDislikeComment(target.commentId, type);
+        if (!result.success) {
+            ElMessage.error(result.message || '操作失败');
+            return;
+        }
+        if (type === LikeOrDislike.Like) {
+            const cancel = Boolean(target.liked);
+            target.liked = !cancel;
+            target.likeCount = Math.max(0, target.likeCount + (cancel ? -1 : 1));
+            if (!cancel && target.disliked) {
+                target.disliked = false;
+                target.dislikeCount = Math.max(0, target.dislikeCount - 1);
+            }
+            return;
+        }
+        const cancel = Boolean(target.disliked);
+        target.disliked = !cancel;
+        target.dislikeCount = Math.max(0, target.dislikeCount + (cancel ? -1 : 1));
+        if (!cancel && target.liked) {
+            target.liked = false;
+            target.likeCount = Math.max(0, target.likeCount - 1);
+        }
+    } catch (error) {
+        ElMessage.error(error instanceof Error ? error.message : '操作失败');
+    } finally {
+        reactionPending.delete(key);
+    }
+}
+
+function isOwnComment(comment: ArticleCommentBaseVO) {
+    return currentUserId > 0 && comment.commentUserId === currentUserId;
+}
+
+const deletingCommentIds = new Set<number>();
+
+function handleCommentMenuCommand(command: string, root: ArticleCommentVO, sub?: ArticleCommentBaseVO) {
+    if (command === 'remove') {
+        void removeComment(root, sub);
+        return;
+    }
+    if (command === 'copy-link') {
+        // 复制评论链接功能待设计实现
+    }
+}
+
+async function removeComment(root: ArticleCommentVO, sub?: ArticleCommentBaseVO) {
+    const target = sub ?? root;
+    if (deletingCommentIds.has(target.commentId)) return;
+    try {
+        await ElMessageBox.confirm('确定删除这条评论吗？删除后无法恢复。', '删除评论', {
+            confirmButtonText: '删除',
+            cancelButtonText: '取消',
+            type: 'warning',
+        });
+    } catch {
+        return;
+    }
+    deletingCommentIds.add(target.commentId);
+    try {
+        const result = await RemoveComment(target.commentId);
+        if (!result.success) {
+            ElMessage.error(result.message || '删除评论失败');
+            return;
+        }
+        ElMessage.success('评论已删除');
+        if (sub) {
+            removeSubComment(root, sub.commentId);
+        } else {
+            removeRootComment(root.commentId);
+        }
+    } catch (error) {
+        ElMessage.error(error instanceof Error ? error.message : '删除评论失败');
+    } finally {
+        deletingCommentIds.delete(target.commentId);
+    }
+}
+
+function removeRootComment(commentId: number) {
+    const before = comments.value.data.length;
+    comments.value.data = comments.value.data.filter((item) => item.commentId !== commentId);
+    if (comments.value.data.length !== before) {
+        comments.value.total = Math.max(0, comments.value.total - 1);
+    }
+    const key = String(commentId);
+    const childStateMap = { ...childStates.value };
+    delete childStateMap[key];
+    childStates.value = childStateMap;
+    const expandedMap = { ...expandedComments.value };
+    delete expandedMap[key];
+    expandedComments.value = expandedMap;
+    if (replyTarget.value?.rootId === commentId) {
+        closeReply();
+    }
+}
+
+function removeSubComment(root: ArticleCommentVO, commentId: number) {
+    root.commentResponseCount = Math.max(0, root.commentResponseCount - 1);
+    root.subComments = root.subComments.filter((item) => item.commentId !== commentId);
+    const page = root.subCommentsPage;
+    if (page) {
+        page.data = page.data.filter((item) => item.commentId !== commentId);
+        page.total = Math.max(0, page.total - 1);
+        page.totalPage = Math.ceil(page.total / page.pageSize);
+    }
+    if (replyTarget.value?.rootId === root.commentId && replyTarget.value?.commentToId === commentId) {
+        closeReply();
+    }
+    if (page && page.page > 0 && page.data.length === 0 && page.total > 0) {
+        void loadSubComments(root, Math.min(page.page, page.totalPage) || page.totalPage);
+    }
 }
 
 function isReplying(rootId: number, commentToId: number) {
@@ -739,6 +943,16 @@ async function refreshReplies(rootId: number) {
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.comment-reaction:hover {
+    color: #fc5531;
 }
 
 .comment-reaction :deep(svg) {
@@ -763,6 +977,36 @@ async function refreshReplies(rootId: number) {
     color: #fc5531;
 }
 
+.comment-menu {
+    flex: none;
+    align-self: flex-start;
+}
+
+.comment-menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #9298a1;
+    cursor: pointer;
+}
+
+.comment-menu-trigger:hover,
+.comment-menu-trigger:focus-visible {
+    background: #f2f3f5;
+    color: #646a73;
+}
+
+.comment-menu-icon {
+    font-size: 17px;
+    transform: rotate(90deg);
+}
+
 .replies-toggle {
     margin-top: 14px;
     padding: 0;
@@ -775,6 +1019,9 @@ async function refreshReplies(rootId: number) {
 }
 
 .subcomment-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
     margin-top: 10px;
     padding-left: 18px;
     color: #777e88;
@@ -782,12 +1029,36 @@ async function refreshReplies(rootId: number) {
     line-height: 1.6;
 }
 
-.subcomment-preview p {
+.preview-item {
+    min-width: 0;
+}
+
+.preview-line {
     display: flex;
     align-items: center;
     gap: 6px;
-    margin: 4px 0;
     min-width: 0;
+}
+
+.preview-meta {
+    gap: 14px;
+    margin: 2px 0 0 28px;
+    font-size: 12px;
+}
+
+.preview-line .comment-menu {
+    align-self: center;
+    margin-left: auto;
+}
+
+.preview-meta .comment-reaction :deep(svg) {
+    width: 15px;
+    height: 15px;
+}
+
+.preview-reply-composer {
+    margin-top: 8px;
+    margin-left: 28px;
 }
 
 .preview-avatar {
@@ -937,5 +1208,11 @@ async function refreshReplies(rootId: number) {
     .subcomment-list {
         padding-left: 10px;
     }
+}
+</style>
+
+<style>
+.comment-menu-popper .el-dropdown-menu__item .comment-menu-danger {
+    color: #c45656;
 }
 </style>

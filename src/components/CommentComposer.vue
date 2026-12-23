@@ -91,6 +91,7 @@ function submit() {
 .comment-composer {
     display: flex;
     gap: 16px;
+    user-select: none;
 }
 
 .composer-avatar {
@@ -129,6 +130,7 @@ function submit() {
     resize: none;
     overflow-y: auto;
     scrollbar-width: thin;
+    user-select: text;
 }
 
 .composer-input :deep(.el-textarea__inner::placeholder) {
