@@ -30,7 +30,7 @@ public class NotificationController(INotificationService notificationService) : 
     [UnitOfWork]
     [Authorize]
     [HttpPatch("{userId}")]
-    public async Task CheckNotifications([FromRoute]int userId,NotificationType? type)
+    public async Task CheckNotifications([FromRoute]int userId,[FromQuery]NotificationType? type = null)
     {
         if (!type.HasValue)
         {

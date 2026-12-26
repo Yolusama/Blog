@@ -11,4 +11,5 @@ public class UserActionMessageDTO
     public string? SenderAvatar { get; set; }
     public string? Content { get; set; }
     public string? ActionDesc { get; set; }
+    public NotificationType NotificationType { get; set; }
 }

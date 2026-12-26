@@ -68,11 +68,11 @@ public class UserService(
     {
         if(userId == targetUserId)
             throw new ServiceException("不能关注自己！", HttpStatusCode.BadRequest.IntValue());
-        var user = await userRepository.All
+        var targetUser = await userRepository.All
             .Where(u => u.Status == (int)UserStatus.Normal)
             .Where(u => u.Id == targetUserId)
             .FirstOrDefaultAsync();
-        if (user == null)
+        if (targetUser == null)
             throw new ServiceException("用户不存在！", HttpStatusCode.NotFound.IntValue());
         var userOption = await userOptionsRepository.NoTracking
             .FirstOrDefaultAsync(o => o.UserId == userId && o.ObjectId == targetUserId);
@@ -84,7 +84,7 @@ public class UserService(
                 ObjectId = targetUserId,
                 IsFollowing = true
             };
-            user.Follow();
+            targetUser.Follow();
             await userOptionsRepository.AddAsync(userOption);
         }
         else
@@ -92,19 +92,29 @@ public class UserService(
             if(toCancel)
             {
                 userOption.IsFollowing = false;
-                user.Unfollow();
+                targetUser.Unfollow();
                 userOptionsRepository.Update(userOption);
             }
             
             userOption.IsFollowing = false;
-            user.Unfollow();
+            targetUser.Unfollow();
             userOptionsRepository.Update(userOption);
         }
+
+        var user =
+            await userRepository.NoTracking.FirstOrDefaultAsync(u => u.Status == UserStatus.Normal.IntValue() && u.Id == userId);
+        if(user == null)
+            throw new ServiceException("用户不存在！",HttpStatusCode.NotFound.IntValue());
+        var actionDesc = toCancel ? $"{user.Nickname}关注了你" : $"{user.Nickname}取消了对你的关注";
         await messageService.CreateUserActionMessage(messageModel,new UserActionMessageDTO
         {
             NotificationDetailType = toCancel ? NotificationTypeDetail.Unfollow : NotificationTypeDetail.Follow,
+            NotificationType = NotificationType.GetFollowedOrNot,
             SenderId = userId,
-            ReceiverId = targetUserId
+            SenderName = user.Nickname,
+            SenderAvatar = user.Avatar,
+            ReceiverId = targetUserId,
+            ActionDesc = actionDesc
         });
     }
 }

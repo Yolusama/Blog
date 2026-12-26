@@ -470,7 +470,7 @@ public class ArticleService(
                 }
                 else
                 {
-                    article.CancelLike();
+                    article.CancelDislike();
                     articleOptions.DisLiked = false;
                 }
 
@@ -491,6 +491,7 @@ public class ArticleService(
                 NotificationDetailType = type == LikeOrDislikeEnum.Like
                     ? NotificationTypeDetail.Like
                     : NotificationTypeDetail.Dislike,
+                NotificationType = NotificationType.GetLikeOrDislike,
                 SenderId = userId,
                 ReceiverId = article.AuthorId,
                 ActionDesc = actionDesc,
@@ -548,14 +549,21 @@ public class ArticleService(
             options.HasCollected = false;
         }
 
+        var user =await userRepository.NoTracking.FirstOrDefaultAsync(u => u.Id == userId && u.Status == UserStatus.Normal.IntValue());
+        if(user == null)
+            throw new ServiceException("用户不存在！",HttpStatusCode.NotFound.IntValue());
         if (toCollect && userId!=article.AuthorId)
         {
             await messageService.CreateUserActionMessage(messageModel,
                 new UserActionMessageDTO
                 {
                     NotificationDetailType = NotificationTypeDetail.Collect,
+                    NotificationType = NotificationType.ArticleCollected,
                     SenderId = userId,
-                    ReceiverId = article.AuthorId
+                    SenderName = user.Nickname,
+                    SenderAvatar = user.Avatar,
+                    ReceiverId = article.AuthorId,
+                    ActionDesc = $"{user.Nickname}收藏了你的文章：{article.Title}"
                 },articleId);
         }
 

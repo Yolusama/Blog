@@ -59,7 +59,10 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         message.ReceiverId = receiveId;
         message.Content = comment.Content;
         message.ReferenceContent = commentDto.ReferenceCommentContent;
-        if (commentDto.UserId != article.AuthorId || commentDto.CommentToId.HasValue)
+        // 只有"作者给自己的文章写根评论"无需发送消息，其余场景（含各种回复）都需要通知
+        var isAuthorRootComment = comment.UserId == article.AuthorId
+            && comment.RootId == ArticleComment.ArticleCommentRootId;
+        if (!isAuthorRootComment)
         {
             var commentMessageModel = messageModel.ShallowCopy(new MQMessageModel<CommentMessage>(), (src, dest) =>
             {
@@ -80,6 +83,7 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
             await messageService.CreateUserActionMessage(messageModel, new UserActionMessageDTO
             {
                 NotificationDetailType = typeDetail,
+                NotificationType = NotificationType.Comment,
                 SenderId = comment.UserId,
                 ReceiverId = receiveId,
                 SenderName = user.Nickname,
@@ -91,33 +95,53 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         return comment.Id;
     }
 
-    public async Task LikeOrDislikeComment(long commentId, LikeOrDislikeEnum type,MQMessageModel<UserActionMessage> model)
+    public async Task LikeOrDislikeComment(CommentLikeOrDislikeDTO dto,MQMessageModel<UserActionMessage> model)
     {
-        var comment = await articleCommentRepository.NoTracking.FirstOrDefaultAsync(a => a.Id == commentId);
+        var user = await userRepository.NoTracking.FirstOrDefaultAsync(u =>
+            u.Status == UserStatus.Normal.IntValue() && u.Id == dto.UserId);
+        if(user == null)
+            throw new ServiceException("用户不存在！",HttpStatusCode.NotFound.IntValue());
+        var comment = await articleCommentRepository.NoTracking.FirstOrDefaultAsync(a => a.Id == dto.CommentId);
         if (comment == null)
             throw new ServiceException("评论不存在", HttpStatusCode.NotFound.IntValue());
         var commentOptions = await articleCommentOptionsRepository
             .All
             .FirstOrDefaultAsync(c => 
-                c.CommentId == commentId && c.UserId == comment.UserId);
+                c.CommentId == dto.CommentId && c.UserId == dto.UserId);
         var isNewItem = false;
         if (commentOptions == null)
         {
-            commentOptions = new ArticleCommentOptions(commentId, comment.UserId);
+            commentOptions = new ArticleCommentOptions(dto.CommentId, dto.UserId);
             isNewItem = true;
         }
-        if (type == LikeOrDislikeEnum.Like)
+        if (dto.Type == LikeOrDislikeEnum.Like)
         {
-            commentOptions.Liked = true;
-            commentOptions.Disliked = false;
-            comment.Like();
+            if (!dto.ToCancel)
+            {
+                commentOptions.Liked = true;
+                commentOptions.Disliked = false;
+                comment.Like();
+            }
+            else
+            {
+                commentOptions.Liked = false;
+                comment.CancelLike();
+            }
         }
 
-        if (type == LikeOrDislikeEnum.Dislike)
+        if (dto.Type == LikeOrDislikeEnum.Dislike)
         {
-            commentOptions.Liked = false;
-            commentOptions.Disliked = true;
-            comment.Dislike();
+            if (!dto.ToCancel)
+            {
+                commentOptions.Liked = false;
+                commentOptions.Disliked = true;
+                comment.Dislike();
+            }
+            else
+            {
+                commentOptions.Disliked = false;
+                comment.CancelDislike();
+            }
         }
         commentOptions.UpdateTime = DateTime.Now;
         
@@ -132,14 +156,18 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
             .FirstOrDefaultAsync();
         if(articleAuthorId == 0)
             throw new ServiceException("文章不存在", HttpStatusCode.NotFound.IntValue());
+  
         await messageService.CreateUserActionMessage(model,new UserActionMessageDTO
         {
-            NotificationDetailType = type == LikeOrDislikeEnum.Like ? NotificationTypeDetail.CommentLike 
+            NotificationDetailType = dto.Type == LikeOrDislikeEnum.Like ? NotificationTypeDetail.CommentLike 
                 : NotificationTypeDetail.CommentDislike,
-            SenderId = comment.UserId,
-            ReceiverId = articleAuthorId,
+            NotificationType = NotificationType.GetLikeOrDislike,
+            SenderId = user.Id,
+            SenderAvatar = user.Avatar,
+            SenderName = user.Nickname,
+            ReceiverId = comment.UserId,
             Content = comment.Content
-        });
+        },comment.ArticleId);
     }
 
     public async Task<BasePageQueryResult<ArticleCommentVO>> GetArticleComments(ArticleCommentQuery query)

@@ -49,7 +49,7 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
             m.SenderId == dto.SenderId && 
             m.NotificationDetailType == dto.NotificationDetailType.IntValue());
         var exists = message != null;
-        if(!exists)
+        if(!exists || dto.NotificationType == NotificationType.Comment)
         {
             message = dto.ShallowCopy<UserActionMessageDTO,UserActionMessage>();
             message.Content = dto.Content ?? string.Empty;
@@ -63,13 +63,13 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
             message.SetActionDesc(dto.ActionDesc ?? string.Empty);
         }
         messageModel.Body = message;
-        if (!exists)
+        if (!exists || dto.NotificationType == NotificationType.Comment)
         {
             var notificationDto = new NotificationDTO();
             notificationDto.Content = message.ActionDesc;
             notificationDto.SenderId = message.SenderId;
             notificationDto.ReceiverId = message.ReceiverId;
-            notificationDto.Type = NotificationType.GetLikeOrDislike.IntValue();
+            notificationDto.Type = dto.NotificationType.IntValue();
             await mqProducer.Produce(MQActions.MessageQueue, config.ClientProvideName,
                 MQActions.MessageCreateUserActionMessage, messageModel);
             var notificationModel = messageModel.ShallowCopy(new MQMessageModel<NotificationDTO>());

@@ -11,7 +11,7 @@ namespace Blog.Application.Services.Interfaces.ArticleDomain;
 public interface IArticleCommentService
 {
     public Task<long> WriteComment(ArticleCommentDTO commentDto,MQMessageModel<UserActionMessage> messageModel);
-    public Task LikeOrDislikeComment(long commentId,LikeOrDislikeEnum type,MQMessageModel<UserActionMessage> model);
+    public Task LikeOrDislikeComment(CommentLikeOrDislikeDTO dto,MQMessageModel<UserActionMessage> model);
     public Task<BasePageQueryResult<ArticleCommentVO>> GetArticleComments(ArticleCommentQuery query);
     public Task RemoveComment(long commentId);
     public Task<long> GetRootCommentId(long commentId);

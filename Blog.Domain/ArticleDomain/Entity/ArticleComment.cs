@@ -70,6 +70,16 @@ public class ArticleComment : AggregateRoot<long>
         if(LikeCount > 0)
           LikeCount--;
     }
+
+    public void CancelLike()
+    {
+        LikeCount--;
+    }
+
+    public void CancelDislike()
+    {
+        DislikeCount--;
+    }
     
     public ArticleComment(string articleId) : this()
     {

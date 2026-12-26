@@ -103,12 +103,12 @@ public class ArticleController(IArticleService articleService,
         return await articleCommentService.WriteComment(commentDto,GetMQMsgModel<UserActionMessage>());
     }
     
-    [HttpPut("{commentId}")]
+    [HttpPut]
     [UnitOfWork]
     [Authorize]
-    public async Task LikeOrDislikeComment([FromRoute] long commentId,[FromQuery] LikeOrDislikeEnum type)
+    public async Task LikeOrDislikeComment([FromBody]CommentLikeOrDislikeDTO dto)
     {
-        await articleCommentService.LikeOrDislikeComment(commentId, type,GetMQMsgModel<UserActionMessage>());
+        await articleCommentService.LikeOrDislikeComment(dto,GetMQMsgModel<UserActionMessage>());
     }
     
     [HttpPut("{articleId}")]
