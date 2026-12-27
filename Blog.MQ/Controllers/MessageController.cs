@@ -9,12 +9,6 @@ namespace Blog.MQ.Controllers;
 public class MessageController(IMessageService messageService) : MQControllerBase
 {
     [MQAction]
-    public async Task CheckUserActionMessage(int userId,int notificationDetailType)
-    {
-        await messageService.CheckUserActionMessage(userId,notificationDetailType);
-    }
-    
-    [MQAction]
     public void CreateUserActionMessage(UserActionMessage message)
     {
         messageService.CreateUserActionMessage(message);

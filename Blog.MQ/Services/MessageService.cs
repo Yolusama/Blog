@@ -9,17 +9,6 @@ public class MessageService(IFreeSql orm,
     INotificationService notificationService,
     ILogger<MessageService> logger) : IMessageService
 {
-    public async Task CheckUserActionMessage(int userId, int notificationDetailType)
-    {
-        await orm.TransactionAsync(async worker =>
-        {
-            await worker.Orm.Update<UserActionMessage>()
-                .Set(m=>m.IsRead,true)
-                .Where(m=>m.ReceiverId == userId && m.NotificationDetailType == notificationDetailType)
-                .ExecuteAffrowsAsync();
-        },e=>logger.LogError(e.ToString()));
-    }
-
     public async Task CreateUserActionMessage(UserActionMessage message)
     {
         var exists =await orm.Select<UserActionMessage>()
