@@ -81,4 +81,11 @@ public class UserController(IUserLoginService userLoginService,IUserService user
         await userService.FollowUserOrNot(followDto.UserId,followDto.TargetUserId,followDto.ToCancel,
             GetMQMsgModel<UserActionMessage>());
     }
+
+    [HttpGet("{userId}")]
+    [Authorize]
+    public async Task<UserStatisticVO> GetUserStatisticData([FromRoute] int userId)
+    {
+        return await userService.GetUserStatisticData(userId);
+    }
 }

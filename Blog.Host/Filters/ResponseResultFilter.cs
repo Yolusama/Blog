@@ -1,4 +1,6 @@
-﻿using System.Text;
+﻿using System.Reflection;
+using System.Text;
+using Blog.Application.Attributes;
 using Blog.Shared;
 using Blog.Shared.Functional;
 using Microsoft.Extensions.Caching.Memory;
@@ -18,13 +20,14 @@ public class ResponseResultFilter(IMemoryCache cache) : IAsyncResultFilter
         // 1. 先判断 Action 声明的返回类型
         var actionDescriptor = context.ActionDescriptor as ControllerActionDescriptor;
         var methodReturnType = actionDescriptor?.MethodInfo.ReturnType;
-
+        var noWrappedAttr = actionDescriptor?.MethodInfo.GetCustomAttribute<NoWrappedResultAttribute>();
         // 解包 Task<T> / ValueTask<T>
         var unwrapped = UnwrapTask(methodReturnType);
 
         // 文件结果（FileResult 及其派生类 FileStreamResult/FileContentResult 等）：直接放行，不做统一包装
-        // 覆盖两种情况：1) 声明返回类型就是 FileResult；2) 声明为 IActionResult/object 但实际返回了 FileResult
-        if (typeof(FileResult).IsAssignableFrom(unwrapped) || context.Result is FileResult)
+        // 覆盖三种情况：1) 声明返回类型就是 FileResult；2) 声明为 IActionResult/object 但实际返回了 FileResult
+        // 3）使用NoWrappedResultAttribute标记表示不包装响应结果
+        if (typeof(FileResult).IsAssignableFrom(unwrapped) || context.Result is FileResult || noWrappedAttr != null)
         {
             await next.Invoke();
             return;

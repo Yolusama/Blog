@@ -527,7 +527,7 @@ public class ArticleService(
         if (article == null)
             throw new ServiceException("文章不存在", (int)HttpStatusCode.NotFound);
 
-        bool optionsInit = false;
+        var optionsInit = false;
         var options =
             await articleOptionsRepository.NoTracking.FirstOrDefaultAsync(o =>
                 o.ArticleId == articleId && o.UserId == userId);
@@ -568,7 +568,11 @@ public class ArticleService(
         }
 
         if (!optionsInit)
+        {
+            options.UpdateTime = DateTime.Now;
             articleOptionsRepository.Update(options);
+        }
+        articleRepository.Update(article);
     }
 
     private async Task RemoveArticleAllContent(Article article)

@@ -98,6 +98,7 @@ public class UserService(
             
             userOption.IsFollowing = false;
             targetUser.Unfollow();
+            userOption.LastUpdateTime = DateTime.Now;
             userOptionsRepository.Update(userOption);
         }
 
@@ -106,15 +107,37 @@ public class UserService(
         if(user == null)
             throw new ServiceException("用户不存在！",HttpStatusCode.NotFound.IntValue());
         var actionDesc = toCancel ? $"{user.Nickname}关注了你" : $"{user.Nickname}取消了对你的关注";
-        await messageService.CreateUserActionMessage(messageModel,new UserActionMessageDTO
+        if(userId != targetUserId)
         {
-            NotificationDetailType = toCancel ? NotificationTypeDetail.Unfollow : NotificationTypeDetail.Follow,
-            NotificationType = NotificationType.GetFollowedOrNot,
-            SenderId = userId,
-            SenderName = user.Nickname,
-            SenderAvatar = user.Avatar,
-            ReceiverId = targetUserId,
-            ActionDesc = actionDesc
-        });
+            await messageService.CreateUserActionMessage(messageModel, new UserActionMessageDTO
+            {
+                NotificationDetailType = toCancel ? NotificationTypeDetail.Unfollow : NotificationTypeDetail.Follow,
+                NotificationType = NotificationType.GetFollowedOrNot,
+                SenderId = userId,
+                SenderName = user.Nickname,
+                SenderAvatar = user.Avatar,
+                ReceiverId = targetUserId,
+                ActionDesc = actionDesc
+            });
+        }
+    }
+
+    public async Task<UserStatisticVO> GetUserStatisticData(int userId)
+    {
+        var userQuery = userRepository.NoTracking.Where(u => u.Status == UserStatus.Normal.IntValue());
+        var userFollowingQuery = userOptionsRepository.NoTracking
+            .Where(e => e.IsFollowing && e.UserId == userId);
+        var articleLikesQuery = articleRepository.NoTracking.Where(a=>!a.IsDraft && a.PublishStatus ==
+                ArticlePublishStatus.Published.IntValue() && !a.IsDeleted)
+            .Where(a=>a.AuthorId == userId);
+        var fanCount = userQuery.Where(u=>u.Id == userId).Select(u=>u.FansCount).FirstOrDefault();
+        var followingCount = await userFollowingQuery.CountAsync();
+        var likesCount = await articleLikesQuery.SumAsync(a => a.LikeCount);
+        return new UserStatisticVO
+        {
+            FansCount = fanCount,
+            FollowingCount = followingCount,
+            LikesCount = likesCount
+        };
     }
 }

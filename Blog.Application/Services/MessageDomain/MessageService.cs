@@ -21,13 +21,13 @@ namespace Blog.Application.Services.MessageDomain;
 [ServiceInjection]
 public class MessageService(IRepository<UserActionMessage,long> userActionMessageRepository,
     IRepository<User,int> userRepository,
+    IRepository<CommentMessage,long> commentMessageRepository,
     RabbitMQConfig config,
     IMQProducer mqProducer,
-    INotificationService notificationService,
-    IWebSocketService webSocketService) 
+    INotificationService notificationService) 
     : IMessageService
 {
-    public async Task<BasePageQueryResult<UserActionMessage>> GetUserActionMessage(UserActionMessageQuery query,MQMessageModel messageModel)
+    public async Task<BasePageQueryResult<UserActionMessage>> GetUserActionMessages(UserActionMessageQuery query,MQMessageModel<CheckUserActionMessageDTO> messageModel)
     {
         var dbQuery = userActionMessageRepository.NoTracking
             .Where(m => m.NotificationDetailType == query.NotificationDetailType && 
@@ -38,7 +38,6 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
         var data = await dbQuery.ToListAsync();
         await mqProducer.Produce(MQActions.MessageQueue, config.ClientProvideName,
             MQActions.MessageCheckUserActionMessage, messageModel);
-        await webSocketService.CheckUserActionMessage(query.UserId, query.NotificationDetailType);
         return data.ToPagedResult(query.Page, query.PageSize, total);
     }
 
@@ -78,5 +77,18 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
             notificationDto.SourceId = sourceId;
             await notificationService.MakeNotification(notificationModel);
         }
+    }
+
+    public async Task<BasePageQueryResult<CommentMessage>> GetCommentMessages(UserActionMessageQuery query, MQMessageModel<CheckUserActionMessageDTO> messageModel)
+    {
+        var commentMessages = await commentMessageRepository.NoTracking.Where(cm => cm.ReceiverId == query.UserId)
+            .Count(out var total)
+            .OrderByDescending(cm => cm.CreateTime)
+            .Page(query.Page, query.PageSize)
+            .ToListAsync();
+        
+        await mqProducer.Produce(MQActions.MessageQueue, config.ClientProvideName,
+            MQActions.MessageCheckUserActionMessage, messageModel);
+        return commentMessages.ToPagedResult(query.Page, query.PageSize, total);
     }
 }

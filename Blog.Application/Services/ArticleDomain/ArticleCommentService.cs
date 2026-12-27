@@ -101,7 +101,7 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
             u.Status == UserStatus.Normal.IntValue() && u.Id == dto.UserId);
         if(user == null)
             throw new ServiceException("用户不存在！",HttpStatusCode.NotFound.IntValue());
-        var comment = await articleCommentRepository.NoTracking.FirstOrDefaultAsync(a => a.Id == dto.CommentId);
+        var comment = await articleCommentRepository.All.FirstOrDefaultAsync(a => a.Id == dto.CommentId);
         if (comment == null)
             throw new ServiceException("评论不存在", HttpStatusCode.NotFound.IntValue());
         var commentOptions = await articleCommentOptionsRepository
@@ -143,11 +143,9 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
                 comment.CancelDislike();
             }
         }
-        commentOptions.UpdateTime = DateTime.Now;
         
-        articleCommentRepository.DbSet.Attach(comment);
         if(!isNewItem)
-            articleCommentOptionsRepository.Update(commentOptions);
+            commentOptions.UpdateTime = DateTime.Now;
         else 
             await articleCommentOptionsRepository.AddAsync(commentOptions);
         var articleAuthorId = await articleRepository.NoTracking
@@ -156,18 +154,26 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
             .FirstOrDefaultAsync();
         if(articleAuthorId == 0)
             throw new ServiceException("文章不存在", HttpStatusCode.NotFound.IntValue());
-  
-        await messageService.CreateUserActionMessage(model,new UserActionMessageDTO
+        
+        if(dto.UserId != comment.UserId)
         {
-            NotificationDetailType = dto.Type == LikeOrDislikeEnum.Like ? NotificationTypeDetail.CommentLike 
-                : NotificationTypeDetail.CommentDislike,
-            NotificationType = NotificationType.GetLikeOrDislike,
-            SenderId = user.Id,
-            SenderAvatar = user.Avatar,
-            SenderName = user.Nickname,
-            ReceiverId = comment.UserId,
-            Content = comment.Content
-        },comment.ArticleId);
+            var actionDesc = dto.Type == LikeOrDislikeEnum.Like
+                ? $"{user.Nickname}点赞了你的评论:{comment.Content}"
+                : $"{user.Nickname}不喜欢你的评论";
+            await messageService.CreateUserActionMessage(model, new UserActionMessageDTO
+            {
+                NotificationDetailType = dto.Type == LikeOrDislikeEnum.Like
+                    ? NotificationTypeDetail.CommentLike
+                    : NotificationTypeDetail.CommentDislike,
+                NotificationType = NotificationType.GetLikeOrDislike,
+                SenderId = user.Id,
+                SenderAvatar = user.Avatar,
+                SenderName = user.Nickname,
+                ReceiverId = comment.UserId,
+                Content = comment.Content,
+                ActionDesc = actionDesc
+            }, comment.Id.ToString());
+        }
     }
 
     public async Task<BasePageQueryResult<ArticleCommentVO>> GetArticleComments(ArticleCommentQuery query)
