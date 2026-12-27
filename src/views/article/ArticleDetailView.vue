@@ -24,14 +24,16 @@
                     </div>
 
                     <section class="detail-author">
-                        <el-avatar :size="44" :src="authorAvatarUrl || undefined" class="author-avatar">
-                            {{ authorInitial }}
-                        </el-avatar>
-                        <div class="author-info">
-                            <span class="author-name">{{ detail.authorName || '匿名用户' }}</span>
-                            <span class="author-sub">发布者</span>
-                        </div>
-                        <el-button class="follow-button" round :loading="followPending" @click="followAuthor">
+                        <button type="button" class="author-profile" @click="openAuthorProfile">
+                            <el-avatar :size="44" :src="authorAvatarUrl || undefined" class="author-avatar">
+                                {{ authorInitial }}
+                            </el-avatar>
+                            <div class="author-info">
+                                <span class="author-name">{{ detail.authorName || '匿名用户' }}</span>
+                                <span class="author-sub">作者</span>
+                            </div>
+                        </button>
+                        <el-button v-if="!isArticleAuthor" class="follow-button" round :loading="followPending" @click="followAuthor">
                             {{ detail.isAuthorFollowing ? '取消关注' : '+ 关注' }}
                         </el-button>
                     </section>
@@ -105,7 +107,7 @@
                         <span class="rail-count">{{ FormatCount(detail.commentCount) }}</span>
                     </a>
 
-                    <button class="rail-button" type="button" :class="{ 'is-active': detail.collected }"
+                    <button v-if="!isArticleAuthor" class="rail-button" type="button" :class="{ 'is-active': detail.collected }"
                         :title="detail.collected ? '取消收藏' : '收藏'" aria-label="收藏" @click="toggleCollect">
                         <el-icon class="rail-icon">
                             <StarFilled v-if="detail.collected" />
@@ -140,7 +142,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElNotification } from 'element-plus';
 import { ChatDotRound, List, Share, Star, StarFilled, View } from '@element-plus/icons-vue';
 import ThumbUpIcon from '../../components/icons/ThumbUpIcon.vue';
@@ -170,6 +172,7 @@ interface TocItem {
 }
 
 const route = useRoute();
+const router = useRouter();
 // 详情页路径形如 /article/detail/:id，进入页面先解析出文章编号
 const articleId = computed(() => String(route.params.id ?? '').trim());
 
@@ -188,6 +191,10 @@ const authorAvatarUrl = computed(() => detail.value?.authorAvatar
     ? getSource(detail.value.authorAvatar, 'Images')
     : '');
 const authorInitial = computed(() => (detail.value?.authorName ?? '匿').slice(0, 1));
+const isArticleAuthor = computed(() => {
+    const userId = stateStorage.get<User>('User')?.userId ?? 0;
+    return Boolean(detail.value && userId > 0 && userId === detail.value.authorId);
+});
 const declarationLabel = computed(() => {
     const value = Number(detail.value?.creationDeclaration ?? 0);
     if (!value) {
@@ -210,6 +217,14 @@ onBeforeUnmount(() => {
 
 function closePage(){
     window.close();
+}
+
+function openAuthorProfile() {
+    if (!detail.value) return;
+    void router.push({
+        path: '/user/profile',
+        query: { userId: detail.value.authorId },
+    });
 }
 
 function showRequestError(error: unknown) {
@@ -333,7 +348,7 @@ async function dislikeArticle() {
 
 async function toggleCollect() {
     const current = detail.value;
-    if (!current || collectPending.value) {
+    if (!current || collectPending.value || isArticleAuthor.value) {
         return;
     }
     const toCollect = !current.collected;
@@ -357,7 +372,7 @@ async function toggleCollect() {
 async function followAuthor() {
     const current = detail.value;
     const user = stateStorage.get<User>('User');
-    if (!current || followPending.value) {
+    if (!current || followPending.value || isArticleAuthor.value) {
         return;
     }
     if (!user?.userId) {
@@ -514,6 +529,23 @@ function formatDateTime(value?: string | Date) {
     margin: 20px 0 22px;
     padding-bottom: 18px;
     border-bottom: 1px dashed #e5dbc7;
+}
+
+.author-profile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+}
+
+.author-profile:hover .author-name {
+    color: #b27a3d;
 }
 
 .author-avatar {

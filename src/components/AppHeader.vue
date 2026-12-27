@@ -90,7 +90,7 @@ import { ElMessage } from 'element-plus';
 import { getSource } from '../modules/Request.ts';
 import { Route } from '../modules/Route.ts';
 import stateStorage from '../modules/StateStorage.ts';
-import type { User } from '../api/user.ts';
+import { GetUserStatisticData, type User } from '../api/user.ts';
 import { MessageType, MessageTypeLabels } from '../api/message.ts';
 import { CheckNotifications, GetUnreadNotificationCount } from '../api/Notification.ts';
 import { subscribeNotification } from '../modules/NotificationHub.ts';
@@ -121,11 +121,11 @@ const user = ref<User>({
     avatar: ''
 });
 
-const stats = [
+const stats = ref([
     { label: '粉丝', value: '--' },
     { label: '关注', value: '--' },
     { label: '获赞', value: '--' }
-];
+]);
 
 const menus = [
     { key: 'home', label: '我的主页', icon: 'House', path: '/index' },
@@ -143,6 +143,7 @@ const messageMenus = [
 ];
 
 let contentRequestId = 0;
+let unreadCountRequestId = 0;
 let unsubscribeNotification: (() => void) | null = null;
 let checkingNotifications = false;
 
@@ -152,6 +153,7 @@ onMounted(() => {
         user.value = storedUser;
     }
     loadUnreadNotificationCount();
+    void loadUserStatistics();
     // 未登录时不建立 Hub 连接：/ws-hub 需要 JWT 中的用户身份
     if (user.value.userId) {
         unsubscribeNotification = subscribeNotification(() => {
@@ -165,14 +167,43 @@ onUnmounted(() => {
     unsubscribeNotification = null;
 });
 
+async function loadUserStatistics() {
+    const userId = user.value.userId;
+    if (!userId) {
+        stats.value = [
+            { label: '粉丝', value: '--' },
+            { label: '关注', value: '--' },
+            { label: '获赞', value: '--' }
+        ];
+        return;
+    }
+    try {
+        const res = await GetUserStatisticData(userId);
+        if (!res.success) return;
+        const data = res.data as {
+            fansCount?: number;
+            followingCount?: number;
+            likesCount?: number;
+        } | undefined;
+        stats.value = [
+            { label: '粉丝', value: String(Number(data?.fansCount) || 0) },
+            { label: '关注', value: String(Number(data?.followingCount) || 0) },
+            { label: '获赞', value: String(Number(data?.likesCount) || 0) }
+        ];
+    } catch {
+        // 统计数据获取失败时保留占位值
+    }
+}
+
 async function loadUnreadNotificationCount() {
     const userId = user.value.userId;
     if (!userId) {
         return;
     }
+    const requestId = ++unreadCountRequestId;
     try {
         const res = await GetUnreadNotificationCount(userId);
-        if (res.success) {
+        if (res.success && requestId === unreadCountRequestId) {
             unreadMessageCount.value = Number(res.data) || 0;
         }
     } catch {
@@ -180,8 +211,11 @@ async function loadUnreadNotificationCount() {
     }
 }
 
-function openMessages() {
-    void markNotificationsChecked();
+async function openMessages() {
+    if (checkingNotifications) {
+        return;
+    }
+    await markNotificationsChecked();
     router.push('/notification').catch(() => {});
 }
 
@@ -191,9 +225,11 @@ async function markNotificationsChecked() {
         return;
     }
     checkingNotifications = true;
+    unreadCountRequestId += 1;
     try {
         const res = await CheckNotifications(userId);
         if (res.success) {
+            unreadCountRequestId += 1;
             unreadMessageCount.value = 0;
         }
     } catch {

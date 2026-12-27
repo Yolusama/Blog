@@ -1,6 +1,4 @@
 import request, { type BasePageQuery, type PageResult } from '../modules/Request';
-import type { LikeOrDislike } from './article';
-
 export interface ArticleCommentQuery extends BasePageQuery {
     articleId: string;
     rootCommentId?: number;
@@ -41,6 +39,20 @@ export interface ArticleCommentDTO {
     referenceCommentContent?: string;
 }
 
+export const CommentReaction = {
+    Like: 0,
+    Dislike: 1,
+} as const;
+
+export type CommentReaction = (typeof CommentReaction)[keyof typeof CommentReaction];
+
+export interface LikeOrDislikeComment {
+    userId: number;
+    commentId: number;
+    type: CommentReaction;
+    toCancel: boolean;
+}
+
 export function GetArticleComments(query: ArticleCommentQuery) {
     return request.get('/api/Article/GetArticleComments', { params: query });
 }
@@ -49,12 +61,11 @@ export function WriteComment(comment: ArticleCommentDTO) {
     return request.post('/api/Article/WriteComment', comment);
 }
 
-export function LikeOrDislikeComment(commentId:number,type:LikeOrDislike)
-{
-    return request.put(`/api/Article/LikeOrDislikeComment/${commentId}?type=${type}`);
+export function LikeOrDislikeComment(data: LikeOrDislikeComment) {
+    return request.put('/api/Article/LikeOrDislikeComment', data);
 }
 
 export function RemoveComment(commentId:Number)
 {
-    return request.put(`/api/Article/RemoveComment/${commentId}`);
+    return request.delete(`/api/Article/RemoveComment/${commentId}`);
 }

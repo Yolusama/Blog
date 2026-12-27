@@ -21,6 +21,12 @@ export interface UserProfile {
     followingCount:number
 }
 
+export interface UserStatisticVO {
+    fansCount: number;
+    likesCount: number;
+    followingCount: number;
+}
+
 export type UserProfileDTO = {
     userId: number;
     nickname?: string;
@@ -71,8 +77,12 @@ export function GetUserprofile(userId:number) {
     return request.get(`api/User/GetUserProfile/${userId}`);
 }
 
+export function GetUserStatisticData(userId: number) {
+    return request.get(`api/User/GetUserStatisticData/${userId}`);
+}
+
 export function FollowUser(followDto: UserFollowDTO) {
-    return request.post('api/User/FollowUserOrNot', followDto);
+    return request.patch('api/User/FollowUserOrNot', followDto);
 }
 
 export function ChangeAvatar(profile: UserProfileDTO) {

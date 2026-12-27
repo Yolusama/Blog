@@ -19,12 +19,16 @@
                         <span class="stat-label">原创</span>
                     </li>
                     <li class="stat">
-                        <span class="stat-value">{{ profile.fansCount }}</span>
+                        <span class="stat-value">{{ statistic.fansCount }}</span>
                         <span class="stat-label">粉丝</span>
                     </li>
                     <li class="stat">
-                        <span class="stat-value">{{ profile.followingCount }}</span>
+                        <span class="stat-value">{{ statistic.followingCount }}</span>
                         <span class="stat-label">关注</span>
+                    </li>
+                    <li class="stat">
+                        <span class="stat-value">{{ statistic.likesCount }}</span>
+                        <span class="stat-label">获赞</span>
                     </li>
                 </ul>
 
@@ -106,7 +110,13 @@ import {
 } from '../../api/article.ts';
 import { getSource, type PageResult } from '../../modules/Request.ts';
 import stateStorage from '../../modules/StateStorage.ts';
-import { GetUserprofile, type User, type UserProfile } from '../../api/user.ts';
+import {
+    GetUserprofile,
+    GetUserStatisticData,
+    type User,
+    type UserProfile,
+    type UserStatisticVO,
+} from '../../api/user.ts';
 import { Route } from '../../modules/Route.ts';
 
 type ArticleTab = 'article' | 'draft' | 'recycle';
@@ -125,6 +135,11 @@ const profile = reactive<UserProfile>({
     creationCount: 0,
     followingCount: 0,
     fansCount: 0
+});
+const statistic = reactive<UserStatisticVO>({
+    fansCount: 0,
+    likesCount: 0,
+    followingCount: 0,
 });
 
 const actions = [
@@ -248,6 +263,15 @@ function loadUserProfile() {
         .catch(error => ElMessage.error(error))
         .finally(() => loading.value = false);
 
+    if (userId) {
+        GetUserStatisticData(userId)
+            .then(res => {
+                if (res.success) {
+                    Object.assign(statistic, res.data);
+                }
+            })
+            .catch(error => ElMessage.error(error));
+    }
 }
 
 function openArticle(article: ArticleListItem) {

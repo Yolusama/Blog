@@ -19,7 +19,7 @@ export function GetUnreadNotificationCount(userId: number)
 
 export function CheckNotifications(userId: number,type?:NotificationType)
 {
-    return request.get(`api/Notification/CheckNotifications/${userId}`,{
+    return request.patch(`api/Notification/CheckNotifications/${userId}`,{},{
         params:{type}
     });
 }

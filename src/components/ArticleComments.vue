@@ -35,12 +35,12 @@
                     <div class="comment-meta">
                         <time>{{ formatCommentTime(comment.commentTime) }}</time>
                         <button class="comment-reaction" :class="{ 'is-active': comment.liked }" type="button"
-                            title="点赞" @click="toggleCommentReaction(comment, LikeOrDislike.Like)">
+                            title="点赞" @click="toggleCommentReaction(comment, CommentReaction.Like)">
                             <ThumbUpIcon />
                             {{ FormatCount(comment.likeCount) }}
                         </button>
                         <button class="comment-reaction" :class="{ 'is-active': comment.disliked }" type="button"
-                            title="点踩" @click="toggleCommentReaction(comment, LikeOrDislike.Dislike)">
+                            title="点踩" @click="toggleCommentReaction(comment, CommentReaction.Dislike)">
                             <ThumbDownIcon />
                             {{ FormatCount(comment.dislikeCount) }}
                         </button>
@@ -83,12 +83,12 @@
                                 <div class="comment-meta preview-meta">
                                     <time>{{ formatCommentTime(reply.commentTime) }}</time>
                                     <button class="comment-reaction" :class="{ 'is-active': reply.liked }" type="button"
-                                        title="点赞" @click="toggleCommentReaction(reply, LikeOrDislike.Like)">
+                                        title="点赞" @click="toggleCommentReaction(reply, CommentReaction.Like)">
                                         <ThumbUpIcon />
                                         {{ FormatCount(reply.likeCount) }}
                                     </button>
                                     <button class="comment-reaction" :class="{ 'is-active': reply.disliked }" type="button"
-                                        title="点踩" @click="toggleCommentReaction(reply, LikeOrDislike.Dislike)">
+                                        title="点踩" @click="toggleCommentReaction(reply, CommentReaction.Dislike)">
                                         <ThumbDownIcon />
                                         {{ FormatCount(reply.dislikeCount) }}
                                     </button>
@@ -149,13 +149,13 @@
                                             <time>{{ formatCommentTime(reply.commentTime) }}</time>
                                             <button class="comment-reaction" :class="{ 'is-active': reply.liked }"
                                                 type="button" title="点赞"
-                                                @click="toggleCommentReaction(reply, LikeOrDislike.Like)">
+                                                @click="toggleCommentReaction(reply, CommentReaction.Like)">
                                                 <ThumbUpIcon />
                                                 {{ FormatCount(reply.likeCount) }}
                                             </button>
                                             <button class="comment-reaction" :class="{ 'is-active': reply.disliked }"
                                                 type="button" title="点踩"
-                                                @click="toggleCommentReaction(reply, LikeOrDislike.Dislike)">
+                                                @click="toggleCommentReaction(reply, CommentReaction.Dislike)">
                                                 <ThumbDownIcon />
                                                 {{ FormatCount(reply.dislikeCount) }}
                                             </button>
@@ -265,9 +265,14 @@
 <script setup lang="ts">
 import { computed, ref, watch, type Directive } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { GetArticleComments, LikeOrDislikeComment, RemoveComment, WriteComment } from '../api/comment';
+import {
+    CommentReaction,
+    GetArticleComments,
+    LikeOrDislikeComment,
+    RemoveComment,
+    WriteComment,
+} from '../api/comment';
 import type { ArticleCommentBaseVO, ArticleCommentQuery, ArticleCommentVO } from '../api/comment';
-import { LikeOrDislike } from '../api/article';
 import { getSource, type PageResult } from '../modules/Request';
 import { FormatCount } from '../modules/Common';
 import type { User } from '../api/user';
@@ -576,17 +581,29 @@ function formatCommentTime(value?: string | null) {
 
 const reactionPending = new Set<string>();
 
-async function toggleCommentReaction(target: ArticleCommentBaseVO, type: LikeOrDislike) {
+async function toggleCommentReaction(target: ArticleCommentBaseVO, type: CommentReaction) {
     const key = `${target.commentId}:${type}`;
     if (reactionPending.has(key)) return;
+    if (!currentUserId) {
+        ElMessage.warning('请先登录后再操作');
+        return;
+    }
     reactionPending.add(key);
     try {
-        const result = await LikeOrDislikeComment(target.commentId, type);
+        const toCancel = type === CommentReaction.Like
+            ? Boolean(target.liked)
+            : Boolean(target.disliked);
+        const result = await LikeOrDislikeComment({
+            userId: currentUserId,
+            commentId: target.commentId,
+            type,
+            toCancel,
+        });
         if (!result.success) {
             ElMessage.error(result.message || '操作失败');
             return;
         }
-        if (type === LikeOrDislike.Like) {
+        if (type === CommentReaction.Like) {
             const cancel = Boolean(target.liked);
             target.liked = !cancel;
             target.likeCount = Math.max(0, target.likeCount + (cancel ? -1 : 1));
