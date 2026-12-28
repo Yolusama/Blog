@@ -23,7 +23,8 @@
             <section class="message-panel" aria-label="消息列表">
                 <header class="panel-header">
                     <h2 class="panel-title">{{ activeLabel }}</h2>
-                    <el-button class="panel-action" text :disabled="!messages.length || markingAll"
+                    <el-button class="panel-action" text
+                        :disabled="!hasUnreadMessages || markingAll || loading"
                         :loading="markingAll" @click="markAllRead">
                         全部已读
                     </el-button>
@@ -74,11 +75,14 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { Loading } from '@element-plus/icons-vue';
 import AppHeader from '../../components/AppHeader.vue';
+import { type User } from '../../api/user';
 import { getSource, type PageResult } from '../../modules/Request.ts';
+import stateStorage from '../../modules/StateStorage';
 import {
-    GetMessages,
-    MarkAllMessagesRead,
+    GetUserActionMessages,
+    MakeAllMessageRead,
     MarkMessageRead,
+    NotificationDetailType,
     MessageType,
     MessageTypeLabels,
     type MessageItem
@@ -87,14 +91,18 @@ import {
 interface CategoryItem {
     key: string;
     label: string;
-    type: MessageType | null;
+    type: MessageType;
 }
 
 const pageSize = 20;
 
+const orderedMessageTypes = [
+    MessageType.MessageTrans,
+    ...Object.values(MessageType).filter(type => type !== MessageType.MessageTrans)
+];
+
 const categories: CategoryItem[] = [
-    { key: 'all', label: '全部消息', type: null },
-    ...Object.values(MessageType).map(type => ({
+    ...orderedMessageTypes.map(type => ({
         key: `type-${type}`,
         label: MessageTypeLabels[type],
         type
@@ -103,7 +111,7 @@ const categories: CategoryItem[] = [
 
 const router = useRouter();
 const route = useRoute();
-const activeType = ref<MessageType | null>(parseTypeQuery(route.query.type));
+const activeType = ref<MessageType>(parseTypeQuery(route.query.type));
 const messages = ref<MessageItem[]>([]);
 const loading = ref(false);
 const markingAll = ref(false);
@@ -112,9 +120,10 @@ const totalPage = ref(0);
 const scrollRef = ref<HTMLDivElement | null>(null);
 
 const activeLabel = computed(
-    () => categories.find(item => item.type === activeType.value)?.label ?? '全部消息'
+    () => categories.find(item => item.type === activeType.value)?.label ?? '我的消息'
 );
 const reachEnd = computed(() => page.value >= totalPage.value);
+const hasUnreadMessages = computed(() => messages.value.some(item => !item.isRead));
 
 watch(activeType, () => {
     loadMessages();
@@ -128,18 +137,19 @@ onMounted(() => {
     loadMessages();
 });
 
-function parseTypeQuery(value: unknown): MessageType | null {
+function parseTypeQuery(value: unknown): MessageType {
     const raw = Array.isArray(value) ? value[0] : value;
     const type = Number(raw);
-    return Object.values(MessageType).includes(type as MessageType) ? (type as MessageType) : null;
+    return Object.values(MessageType).includes(type as MessageType)
+        ? (type as MessageType)
+        : MessageType.MessageTrans;
 }
 
-function selectCategory(type: MessageType | null) {
+function selectCategory(type: MessageType) {
     if (type === activeType.value) {
         return;
     }
-    const query = type === null ? undefined : { type: String(type) };
-    router.replace({ path: '/notification', query }).catch(() => undefined);
+    router.replace({ path: '/notification', query: { type: String(type) } }).catch(() => undefined);
     scrollRef.value?.scrollTo({ top: 0 });
 }
 
@@ -147,13 +157,20 @@ async function loadMessages(append = false) {
     if (loading.value || (append && reachEnd.value)) {
         return;
     }
+    const userId = stateStorage.get<User>('User')?.userId;
+    if (!userId) {
+        ElMessage.error('请先登录后查看消息');
+        return;
+    }
     const nextPage = append ? page.value + 1 : 1;
     loading.value = true;
     try {
-        const res = await GetMessages({
+        const res = await GetUserActionMessages({
             page: nextPage,
             pageSize,
-            type: activeType.value ?? undefined
+            notificationDetailType: NotificationDetailType.Messaging,
+            userId,
+            notificationType: activeType.value
         });
         if (!res.success) {
             ElMessage.error(res.message);
@@ -192,12 +209,17 @@ function openMessage(item: MessageItem) {
 }
 
 async function markAllRead() {
-    if (!messages.value.length || markingAll.value) {
+    if (!hasUnreadMessages.value || markingAll.value || loading.value) {
+        return;
+    }
+    const userId = stateStorage.get<User>('User')?.userId;
+    if (!userId) {
+        ElMessage.error('请先登录后操作');
         return;
     }
     markingAll.value = true;
     try {
-        const res = await MarkAllMessagesRead(activeType.value ?? undefined);
+        const res = await MakeAllMessageRead(userId);
         if (!res.success) {
             ElMessage.error(res.message);
             return;

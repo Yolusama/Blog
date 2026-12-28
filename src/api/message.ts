@@ -6,10 +6,15 @@ export const MessageType = {
     MessageTrans: 3,
     ArticleCollected: 4,
     System: 5,
-    GetFollowedOrNot: 6
+    GetFollowedOrNot: 6,
+    At: 7
 } as const;
 
 export type MessageType = (typeof MessageType)[keyof typeof MessageType];
+
+export const NotificationDetailType = {
+    Messaging: 14
+} as const;
 
 export const MessageTypeLabels: Record<MessageType, string> = {
     [MessageType.Comment]: '评论',
@@ -17,7 +22,8 @@ export const MessageTypeLabels: Record<MessageType, string> = {
     [MessageType.MessageTrans]: '我的消息',
     [MessageType.ArticleCollected]: '收藏',
     [MessageType.System]: '系统通知',
-    [MessageType.GetFollowedOrNot]: '关注消息'
+    [MessageType.GetFollowedOrNot]: '关注消息',
+    [MessageType.At]: '@我的'
 };
 
 export interface MessageItem {
@@ -33,25 +39,24 @@ export interface MessageItem {
     createTime: string;
 }
 
-export interface MessageQuery extends BasePageQuery {
-    // 不传时查询全部类型
-    type?: MessageType;
+export interface UserActionMessageQuery extends BasePageQuery {
+    notificationDetailType: (typeof NotificationDetailType)[keyof typeof NotificationDetailType];
+    userId: number;
+    notificationType: MessageType;
 }
 
 export function GetUnreadMessageCount() {
     return request.get('api/Message/GetUnreadMessageCount');
 }
 
-export function GetMessages(query: MessageQuery) {
-    return request.get('api/Message/GetMessages', { params: query });
+export function GetUserActionMessages(query: UserActionMessageQuery) {
+    return request.get('api/Message/GetUserActionMessages', { params: query });
 }
 
 export function MarkMessageRead(messageId: number) {
     return request.put(`api/Message/MarkMessageRead/${messageId}`);
 }
 
-export function MarkAllMessagesRead(type?: MessageType) {
-    return request.put('api/Message/MarkAllMessagesRead', undefined, {
-        params: { type }
-    });
+export function MakeAllMessageRead(userId: number) {
+    return request.post(`api/Message/MakeAllMessageRead/${userId}`);
 }

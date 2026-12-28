@@ -133,12 +133,16 @@ const menus = [
     { key: 'content', label: '内容管理', icon: 'Opportunity', path: '/article/creation' }
 ];
 
+const orderedMessageTypes = [
+    MessageType.MessageTrans,
+    ...Object.values(MessageType).filter(type => type !== MessageType.MessageTrans)
+];
+
 const messageMenus = [
-    { key: 'all', label: '全部消息', type: null as MessageType | null },
-    ...Object.values(MessageType).map(type => ({
+    ...orderedMessageTypes.map(type => ({
         key: `type-${type}`,
         label: MessageTypeLabels[type],
-        type: type as MessageType | null
+        type: type as MessageType
     }))
 ];
 
@@ -216,7 +220,7 @@ async function openMessages() {
         return;
     }
     await markNotificationsChecked();
-    router.push('/notification').catch(() => {});
+    router.push({ path: '/notification', query: { type: String(MessageType.MessageTrans) } }).catch(() => {});
 }
 
 async function markNotificationsChecked() {
@@ -239,8 +243,8 @@ async function markNotificationsChecked() {
     }
 }
 
-function openMessageCategory(type: MessageType | null) {
-    const query = type === null ? undefined : { type: String(type) };
+function openMessageCategory(type: MessageType) {
+    const query = { type: String(type) };
     router.push({ path: '/notification', query }).catch(() => undefined);
 }
 
