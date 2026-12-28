@@ -29,7 +29,8 @@ public abstract class ProjectControllerBase : ControllerBase
 
     protected MQMessageModel<T> GetMQMsgModel<T>(T model)
     {
-        return GetMQMsgModel(model);
+        // 必须显式指定泛型参数并传入 params 实参，否则会重载解析回自身造成无限递归
+        return GetMQMsgModel<T>(model, Array.Empty<ValueTuple<string, object>>());
     }
     
     protected MQMessageModel GetMQMsgModel(ValueTuple<string,object>[] query)

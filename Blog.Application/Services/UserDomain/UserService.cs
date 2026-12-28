@@ -23,6 +23,7 @@ public class UserService(
     ILogger<UserService> logger,
     IRepository<User, int> userRepository,
     IRepository<UserOptions, string> userOptionsRepository,
+    IRepository<ArticleComment,long> articleCommentRepository,
     IRepository<Article, string> articleRepository) : IUserService
 {
     private const string ImageBase = "Images";
@@ -74,6 +75,10 @@ public class UserService(
             .FirstOrDefaultAsync();
         if (targetUser == null)
             throw new ServiceException("用户不存在！", HttpStatusCode.NotFound.IntValue());
+        var user =
+            await userRepository.All.FirstOrDefaultAsync(u => u.Status == UserStatus.Normal.IntValue() && u.Id == userId);
+        if(user == null)
+            throw new ServiceException("用户不存在！",HttpStatusCode.NotFound.IntValue());
         var userOption = await userOptionsRepository.NoTracking
             .FirstOrDefaultAsync(o => o.UserId == userId && o.ObjectId == targetUserId);
         if (userOption == null)
@@ -84,7 +89,8 @@ public class UserService(
                 ObjectId = targetUserId,
                 IsFollowing = true
             };
-            targetUser.Follow();
+            targetUser.BeFollowed();
+            user.Follow();
             await userOptionsRepository.AddAsync(userOption);
         }
         else
@@ -92,20 +98,20 @@ public class UserService(
             if(toCancel)
             {
                 userOption.IsFollowing = false;
-                targetUser.Unfollow();
-                userOptionsRepository.Update(userOption);
+                targetUser.NotBeFollowed();
+                user.Unfollow();
             }
-            
-            userOption.IsFollowing = false;
-            targetUser.Unfollow();
+            else
+            {
+                userOption.IsFollowing = true;
+                targetUser.BeFollowed();
+                user.Follow();
+            }
+          
             userOption.LastUpdateTime = DateTime.Now;
             userOptionsRepository.Update(userOption);
         }
-
-        var user =
-            await userRepository.NoTracking.FirstOrDefaultAsync(u => u.Status == UserStatus.Normal.IntValue() && u.Id == userId);
-        if(user == null)
-            throw new ServiceException("用户不存在！",HttpStatusCode.NotFound.IntValue());
+        
         var actionDesc = toCancel ? $"{user.Nickname}关注了你" : $"{user.Nickname}取消了对你的关注";
         if(userId != targetUserId)
         {
@@ -130,13 +136,16 @@ public class UserService(
         var articleLikesQuery = articleRepository.NoTracking.Where(a=>!a.IsDraft && a.PublishStatus ==
                 ArticlePublishStatus.Published.IntValue() && !a.IsDeleted)
             .Where(a=>a.AuthorId == userId);
-        var fanCount = userQuery.Where(u=>u.Id == userId).Select(u=>u.FansCount).FirstOrDefault();
-        var followingCount = await userFollowingQuery.CountAsync();
-        var likesCount = await articleLikesQuery.SumAsync(a => a.LikeCount);
+        var commentLikesQuery = articleCommentRepository.NoTracking.Where(c => c.UserId == userId);
+        var user =await userQuery.Where(u=>u.Id == userId).Select(u=>new {u.FansCount,u.FollowingCount})
+            .FirstOrDefaultAsync();
+        if(user == null)
+            throw new ServiceException("用户不存在！",HttpStatusCode.NotFound.IntValue());
+        var likesCount = await articleLikesQuery.SumAsync(a => a.LikeCount) + await commentLikesQuery.SumAsync(c => c.LikeCount);
         return new UserStatisticVO
         {
-            FansCount = fanCount,
-            FollowingCount = followingCount,
+            FansCount = user.FansCount,
+            FollowingCount = user.FollowingCount,
             LikesCount = likesCount
         };
     }

@@ -91,4 +91,12 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
             MQActions.MessageCheckUserActionMessage, messageModel);
         return commentMessages.ToPagedResult(query.Page, query.PageSize, total);
     }
+
+    public async Task MakeAllMessageRead(int userId)
+    {
+        await userActionMessageRepository.DbSet.Where(m => m.ReceiverId == userId)
+            .ExecuteUpdateAsync(setter=>setter.SetProperty(um=>um.IsRead,true));
+        await commentMessageRepository.DbSet.Where(m => m.ReceiverId == userId)
+            .ExecuteUpdateAsync(setter=>setter.SetProperty(um=>um.IsRead,true));
+    }
 }

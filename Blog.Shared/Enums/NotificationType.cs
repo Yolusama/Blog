@@ -13,5 +13,5 @@ public enum NotificationType
 public enum NotificationTypeDetail
 {
     ArticleComment  = 1,CommentResponse,Like,Dislike,Follow,UnFollow,Collect,UnCollect,System,At,
-    Unfollow,CommentLike,CommentDislike
+    Unfollow,CommentLike,CommentDislike,Messaging
 }

@@ -113,6 +113,17 @@ public class User : AggregateRoot<int>
             FollowingCount--;
     }
 
+    public void BeFollowed()
+    {
+        FansCount++;
+    }
+
+    public void NotBeFollowed()
+    {
+        if (FansCount > 0)
+            FansCount--;
+    }
+
     public void SetFansCount(int fansCount)
     {
         FansCount = fansCount;

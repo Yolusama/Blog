@@ -33,4 +33,12 @@ public class MessageController(IMessageService messageService) : ProjectControll
             return Ok(ResponseResult.OK(await messageService.GetCommentMessages(query,mqModel)));
         }
     }
+
+    [UnitOfWork]
+    [HttpPut("{userId}")]
+    [Authorize]
+    public async Task MakeAllMessageRead([FromRoute] int userId)
+    {
+        await messageService.MakeAllMessageRead(userId);
+    }
 }
