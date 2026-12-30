@@ -18,27 +18,29 @@ public class MessageController(IMessageService messageService) : ProjectControll
     [NoWrappedResult]
     public async Task<ActionResult> GetUserActionMessages([FromQuery] UserActionMessageQuery query)
     {
-        var mqModel = GetMQMsgModel(new CheckUserActionMessageDTO
-        {
-            UserId = query.UserId,
-            NotificationDetailType = query.NotificationDetailType,
-            NotificationType = query.NotificationType
-        });
         if(query.NotificationType != NotificationType.Comment.IntValue())
         {
-            return Ok(ResponseResult.OK(await messageService.GetUserActionMessages(query,mqModel)));
+            return Ok(ResponseResult.OK(await messageService.GetUserActionMessages(query)));
         }
         else
         {
-            return Ok(ResponseResult.OK(await messageService.GetCommentMessages(query,mqModel)));
+            return Ok(ResponseResult.OK(await messageService.GetCommentMessages(query)));
         }
     }
 
     [UnitOfWork]
     [HttpPut("{userId}")]
     [Authorize]
-    public async Task MakeAllMessageRead([FromRoute] int userId)
+    public async Task MakeAllMessageRead([FromRoute] int userId,[FromQuery]NotificationType? type)
     {
-        await messageService.MakeAllMessageRead(userId);
+        await messageService.MakeAllMessageRead(userId,type);
+    }
+
+    [UnitOfWork]
+    [HttpPatch("{messageId}")]
+    [Authorize]
+    public async Task MakeMessageRead([FromRoute] long messageId,[FromQuery]NotificationType type)
+    {
+        await messageService.MakeMessageRead(messageId, type);
     }
 }

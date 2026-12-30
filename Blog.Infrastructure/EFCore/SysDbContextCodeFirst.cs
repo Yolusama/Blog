@@ -586,6 +586,10 @@ public partial class SysDbContext
             configurer.Property(m => m.UpdateTime)
                 .HasColumnType("datetime")
                 .HasComment("更新时间");
+            configurer.Property(m => m.UniqueTypeMessageId)
+                .HasColumnType("bigint")
+                .IsRequired(false)
+                .HasComment("当前类型具有其他信息块：Comment,MessageTrans");
 
             configurer.HasIndex(m => m.SenderId).HasDatabaseName("Index_UserActionMessage_SenderId");
             configurer.HasIndex(m => m.ReceiverId).HasDatabaseName("Index_UserActionMessage_ReceiverId");

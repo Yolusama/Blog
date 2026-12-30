@@ -89,7 +89,8 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
                 SenderName = user.Nickname,
                 SenderAvatar = user.Avatar,
                 Content = comment.Content,
-                ActionDesc = actionDesc
+                ActionDesc = actionDesc,
+                UniqueTypeMessageId = commentMessageModel.Body.Id
             }, comment.CommentToId?.ToString() ?? article.Id);
         }
         return comment.Id;

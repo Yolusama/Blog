@@ -552,12 +552,14 @@ public class ArticleService(
         var user =await userRepository.NoTracking.FirstOrDefaultAsync(u => u.Id == userId && u.Status == UserStatus.Normal.IntValue());
         if(user == null)
             throw new ServiceException("用户不存在！",HttpStatusCode.NotFound.IntValue());
+        if (user.Id == article.AuthorId)
+            throw new ServiceException("你不能收藏自己的文章");
         if (toCollect && userId!=article.AuthorId)
         {
             await messageService.CreateUserActionMessage(messageModel,
                 new UserActionMessageDTO
                 {
-                    NotificationDetailType = NotificationTypeDetail.Collect,
+                    NotificationDetailType = toCollect ? NotificationTypeDetail.UnCollect : NotificationTypeDetail.Collect ,
                     NotificationType = NotificationType.ArticleCollected,
                     SenderId = userId,
                     SenderName = user.Nickname,
