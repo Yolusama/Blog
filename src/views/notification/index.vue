@@ -34,19 +34,61 @@
                     <ul v-if="messages.length" class="message-list">
                         <li v-for="item in messages" :key="item.messageId" class="message-item"
                             :class="{ 'is-unread': !item.isRead }" tabindex="0"
-                            @click="openMessage(item)" @keydown.enter="openMessage(item)">
+                            @click="openMessage(item)" @keydown.enter.self="openMessage(item)">
                             <el-avatar :size="44" :src="avatarOf(item)" class="message-avatar">
                                 {{ initialOf(item) }}
                             </el-avatar>
                             <div class="message-body">
-                                <div class="message-meta">
-                                    <span class="message-sender">{{ item.senderName || '系统通知' }}</span>
-                                    <span class="message-type">{{ typeLabelOf(item) }}</span>
-                                    <span class="message-time">{{ formatDateTime(item.createTime) }}</span>
+                                <div class="message-meta"
+                                    :class="{ 'has-article': isCommentMessage(item) && item.articleTitle }">
+                                    <div class="message-meta-main">
+                                        <span class="message-sender" :title="item.senderName || '系统通知'">
+                                            {{ item.senderName || '系统通知' }}
+                                        </span>
+                                        <template v-if="isCommentMessage(item)">
+                                            <span class="message-action is-comment"
+                                                :class="{ 'is-emphasis': Boolean(item.referenceContent) }">
+                                                {{ commentActionOf(item) }}
+                                            </span>
+                                        </template>
+                                        <span v-else class="message-action">{{ typeLabelOf(item) }}</span>
+                                    </div>
+                                    <template v-if="isCommentMessage(item) && item.articleTitle">
+                                        <router-link v-if="item.articleId"
+                                            class="message-article-link"
+                                            :to="`/article/detail/${item.articleId}`" :title="item.articleTitle"
+                                            @click.stop="markItemRead(item)">
+                                            {{ item.articleTitle }}
+                                        </router-link>
+                                        <span v-else class="message-article-link is-plain">
+                                            {{ item.articleTitle }}
+                                        </span>
+                                    </template>
                                 </div>
-                                <p class="message-content" :title="item.content || item.title">
-                                    {{ item.content || item.title || '暂无内容' }}
-                                </p>
+                                <div class="message-content-row"
+                                    :class="{ 'has-reference': Boolean(item.referenceContent) }">
+                                    <p class="message-content" :title="item.content || item.title">
+                                        {{ item.content || item.title || '暂无内容' }}
+                                    </p>
+                                    <span v-if="item.referenceContent" class="message-reference"
+                                        :title="item.referenceContent">
+                                        {{ item.referenceContent }}
+                                    </span>
+                                </div>
+                                <div class="message-actions">
+                                    <span class="message-time">{{ formatDateTime(item.createTime) }}</span>
+                                    <button v-if="item.articleId" class="message-action-btn" type="button"
+                                        title="回复" @click.stop="replyMessage(item)">
+                                        <el-icon><ChatRound /></el-icon>
+                                        回复
+                                    </button>
+                                    <button class="message-action-btn" type="button" title="删除该通知"
+                                        :disabled="removingMessageIds.has(item.messageId)"
+                                        @click.stop="removeMessage(item)">
+                                        <el-icon><Delete /></el-icon>
+                                        删除该通知
+                                    </button>
+                                </div>
                             </div>
                             <span v-if="!item.isRead" class="unread-dot" aria-label="未读"></span>
                         </li>
@@ -73,7 +115,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { Loading } from '@element-plus/icons-vue';
+import { ChatRound, Delete, Loading } from '@element-plus/icons-vue';
 import AppHeader from '../../components/AppHeader.vue';
 import { type User } from '../../api/user';
 import { getSource, type PageResult } from '../../modules/Request.ts';
@@ -81,10 +123,10 @@ import stateStorage from '../../modules/StateStorage';
 import {
     GetUserActionMessages,
     MakeAllMessageRead,
-    MarkMessageRead,
-    NotificationDetailType,
+    MakeMessageRead,
     MessageType,
     MessageTypeLabels,
+    RemoveMessage,
     type MessageItem
 } from '../../api/message.ts';
 
@@ -118,6 +160,7 @@ const markingAll = ref(false);
 const page = ref(1);
 const totalPage = ref(0);
 const scrollRef = ref<HTMLDivElement | null>(null);
+const removingMessageIds = ref(new Set<number>());
 
 const activeLabel = computed(
     () => categories.find(item => item.type === activeType.value)?.label ?? '我的消息'
@@ -168,7 +211,6 @@ async function loadMessages(append = false) {
         const res = await GetUserActionMessages({
             page: nextPage,
             pageSize,
-            notificationDetailType: NotificationDetailType.Messaging,
             userId,
             notificationType: activeType.value
         });
@@ -198,13 +240,83 @@ function handleScroll() {
     }
 }
 
-function openMessage(item: MessageItem) {
-    if (!item.isRead) {
-        item.isRead = true;
-        MarkMessageRead(item.messageId).catch(() => undefined);
+function markItemRead(item: MessageItem) {
+    if (item.isRead) {
+        return;
     }
+    item.isRead = true;
+    const type = resolveMessageType(item) ?? activeType.value;
+    MakeMessageRead({ id: item.messageId, type }).catch(() => undefined);
+}
+
+function openMessage(item: MessageItem) {
+    markItemRead(item);
     if (item.articleId) {
         router.push(`/article/detail/${item.articleId}`).catch(() => undefined);
+    }
+}
+
+function resolveMessageType(item: MessageItem): MessageType | undefined {
+    const record = item as unknown as Record<string, unknown>;
+    const candidates = [item.type, record.messageType, record.notificationType];
+    for (const raw of candidates) {
+        if (raw == null) {
+            continue;
+        }
+        if (typeof raw === 'number' && raw in MessageTypeLabels) {
+            return raw as MessageType;
+        }
+        const text = String(raw);
+        const numeric = Number(text);
+        if (Number.isFinite(numeric) && numeric in MessageTypeLabels) {
+            return numeric as MessageType;
+        }
+        const matched = Object.entries(MessageType).find(([key]) => key.toLowerCase() === text.toLowerCase());
+        if (matched) {
+            return matched[1];
+        }
+    }
+    return undefined;
+}
+
+function isCommentMessage(item: MessageItem) {
+    const type = resolveMessageType(item);
+    if (type !== undefined) {
+        return type === MessageType.Comment;
+    }
+    return Boolean(item.referenceContent || item.articleTitle || item.articleId);
+}
+
+function commentActionOf(item: MessageItem) {
+    return item.referenceContent ? '回复了你的评论' : '评论了你的文章';
+}
+
+function replyMessage(item: MessageItem) {
+    markItemRead(item);
+    if (!item.articleId) {
+        return;
+    }
+    router.push(`/article/detail/${item.articleId}#comments`).catch(() => undefined);
+}
+
+async function removeMessage(item: MessageItem) {
+    if (removingMessageIds.value.has(item.messageId)) {
+        return;
+    }
+    removingMessageIds.value = new Set(removingMessageIds.value).add(item.messageId);
+    try {
+        const res = await RemoveMessage(item.messageId);
+        if (!res.success) {
+            ElMessage.error(res.message || '删除消息失败');
+            return;
+        }
+        messages.value = messages.value.filter(message => message.messageId !== item.messageId);
+    } catch (error) {
+        ElMessage.error(error instanceof Error ? error.message : '删除消息失败');
+    } finally {
+        const next = new Set(removingMessageIds.value);
+        next.delete(item.messageId);
+        removingMessageIds.value = next;
     }
 }
 
@@ -244,7 +356,8 @@ function initialOf(item: MessageItem) {
 }
 
 function typeLabelOf(item: MessageItem) {
-    return MessageTypeLabels[item.type] ?? '消息';
+    const type = resolveMessageType(item);
+    return (type !== undefined ? MessageTypeLabels[type] : undefined) ?? '通知';
 }
 
 function formatDateTime(value?: string) {
@@ -367,8 +480,8 @@ function formatDateTime(value?: string) {
 
 .panel-action {
     --el-button-text-color: #8a8f99;
-    --el-button-hover-text-color: #fc5531;
-    --el-button-hover-bg-color: #fff1ec;
+    --el-button-hover-text-color: #00aeec;
+    --el-button-hover-bg-color: rgba(0, 174, 236, 0.08);
 }
 
 .message-scroll {
@@ -430,26 +543,107 @@ function formatDateTime(value?: string) {
     color: #8a8f99;
 }
 
+.message-meta.has-article {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 22px;
+}
+
+.message-meta.has-article .message-meta-main {
+    max-width: 27%;
+}
+
+.message-meta.has-article .message-article-link {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    max-width: 44%;
+    transform: translate(-50%, -50%);
+}
+
+.message-meta-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+}
+
 .message-sender {
+    min-width: 0;
+    overflow: hidden;
     color: #222226;
     font-size: 14px;
     font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.message-type {
-    padding: 1px 8px;
-    border: 1px solid #e5e4e7;
-    border-radius: 999px;
+.message-action {
+    flex-shrink: 0;
     color: #8a8f99;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.message-action.is-comment {
     font-size: 12px;
 }
 
+.message-action.is-emphasis {
+    color: #fc5531;
+    font-weight: 500;
+}
+
+.message-article-link {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    color: #4e5969;
+    font-size: 13px;
+    text-align: center;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.2s;
+}
+
+.message-article-link:hover {
+    color: #00aeec;
+    text-decoration: underline;
+}
+
+.message-article-link.is-plain {
+    cursor: default;
+}
+
+.message-article-link.is-plain:hover {
+    color: #4e5969;
+    text-decoration: none;
+}
+
 .message-time {
-    margin-left: auto;
+    color: #b8bcc4;
+    white-space: nowrap;
+}
+
+.message-content-row {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-top: 6px;
+}
+
+.message-content-row.has-reference .message-content {
+    max-width: 45%;
 }
 
 .message-content {
-    margin: 6px 0 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
     color: #6b7280;
     font-size: 14px;
     line-height: 1.6;
@@ -462,6 +656,55 @@ function formatDateTime(value?: string) {
 
 .message-item.is-unread .message-content {
     color: #222226;
+}
+
+.message-reference {
+    flex: 0 1 55%;
+    max-width: 55%;
+    overflow: hidden;
+    color: #b8bcc4;
+    font-size: 13px;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.message-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 18px;
+    margin-top: 8px;
+    color: #8a8f99;
+    font-size: 13px;
+}
+
+.message-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #8a8f99;
+    font: inherit;
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.message-action-btn:hover {
+    color: #00aeec;
+}
+
+.message-action-btn:disabled {
+    color: #c9cdd4;
+    cursor: not-allowed;
+}
+
+.message-action-btn .el-icon,
+.message-action-btn svg {
+    width: 15px;
+    height: 15px;
 }
 
 .unread-dot {

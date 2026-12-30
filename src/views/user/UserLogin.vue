@@ -92,7 +92,7 @@ onBeforeMount(() => {
         .then(res => {
             if (!res.success) {
                 ElMessage.error(res.message);
-
+                stateStroge.clear();
                 return;
             }
             if (res.data)
