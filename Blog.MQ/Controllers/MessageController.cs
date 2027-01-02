@@ -1,5 +1,6 @@
 ﻿using Blog.MQ.Core;
 using Blog.MQ.Core.Attributes;
+using Blog.MQ.Model.DTO;
 using Blog.MQ.Model.Entity;
 using Blog.MQ.Services.Interfaces;
 
@@ -18,5 +19,11 @@ public class MessageController(IMessageService messageService) : MQControllerBas
     public async Task CreateCommentMessage(CommentMessage message)
     {
         await messageService.CreateCommentMessage(message);
+    }
+    
+    [MQAction]
+    public async Task SendChatMessage(ChatMessageMQModel messageModel)
+    {
+        await messageService.SendChatMessage(messageModel);
     }
 }

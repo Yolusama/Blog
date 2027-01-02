@@ -23,14 +23,6 @@ public class UserActionMessage
     /// </summary>
     public int SenderId { get; set; }
     /// <summary>
-    /// 发送者名称
-    /// </summary>
-    public string SenderName { get; set; }
-    /// <summary>
-    /// 发送者头像
-    /// </summary>
-    public string SenderAvatar { get; set; }
-    /// <summary>
     /// 接收者Id
     /// </summary>
     public int ReceiverId { get; set; }
@@ -42,6 +34,14 @@ public class UserActionMessage
     /// 通知内容描述
     /// </summary>
     public string ActionDesc { get;set; }
+    /// <summary>
+    /// 当前类型具有其他信息块的关联Id：Comment,MessageTrans
+    /// </summary>
+    public long? UniqueTypeMessageId{ get; set; }
+    /// <summary>
+    /// 源Id，指向源对象的Id，用于追踪消息来源
+    /// </summary>
+    public string SourceId { get; set; }
     /// <summary>
     /// 更新时间
     /// </summary>
