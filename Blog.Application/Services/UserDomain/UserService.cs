@@ -112,7 +112,7 @@ public class UserService(
             userOptionsRepository.Update(userOption);
         }
         
-        var actionDesc = toCancel ? $"{user.Nickname}关注了你" : $"{user.Nickname}取消了对你的关注";
+        var actionDesc = toCancel ? "关注了你" : "取消了对你的关注";
         if(userId != targetUserId)
         {
             await messageService.CreateUserActionMessage(messageModel, new UserActionMessageDTO
@@ -120,10 +120,9 @@ public class UserService(
                 NotificationDetailType = toCancel ? NotificationTypeDetail.Unfollow : NotificationTypeDetail.Follow,
                 NotificationType = NotificationType.GetFollowedOrNot,
                 SenderId = userId,
-                SenderName = user.Nickname,
-                SenderAvatar = user.Avatar,
                 ReceiverId = targetUserId,
-                ActionDesc = actionDesc
+                ActionDesc = actionDesc,
+                SourceId = targetUserId.ToString()
             });
         }
     }

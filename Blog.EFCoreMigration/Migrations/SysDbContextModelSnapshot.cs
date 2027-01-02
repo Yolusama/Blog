@@ -695,6 +695,10 @@ namespace Blog.EFCoreMigration.Migrations
                         .HasColumnType("varchar(100)")
                         .HasComment("发送者名称");
 
+                    b.Property<long?>("UniqueTypeMessageId")
+                        .HasColumnType("bigint")
+                        .HasComment("当前类型具有其他信息块的关联Id：Comment,MessageTrans");
+
                     b.Property<DateTime>("UpdateTime")
                         .HasColumnType("datetime")
                         .HasComment("更新时间");

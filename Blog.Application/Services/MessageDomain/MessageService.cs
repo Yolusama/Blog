@@ -11,12 +11,10 @@ using Blog.Domain.MessageDomain.ValueObjects;
 using Blog.Domain.UserDomain.Entity;
 using Blog.Infrastructure.Expansions;
 using Blog.Infrastructure.Interfaces;
-using Blog.Infrastructure.WebSocket;
 using Blog.Shared;
 using Blog.Shared.Enums;
 using Blog.Shared.Exceptions;
 using Blog.Shared.Functional;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace Blog.Application.Services.MessageDomain;
@@ -27,24 +25,13 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
     IRepository<CommentMessage,long> commentMessageRepository,
     IRepository<ArticleComment,long> articleCommentRepository,
     IRepository<Article,string> articleRepository,
+    IRepository<HeadMessage,string> headMessageRepository,
+    IRepository<ChatMessage,long> chatMessageRepository,
     RabbitMQConfig config,
     IMQProducer mqProducer,
     INotificationService notificationService) 
     : IMessageService
 {
-    public async Task<BasePageQueryResult<UserActionMessage>> GetUserActionMessages(UserActionMessageQuery query)
-    {
-        var dbQuery = userActionMessageRepository.NoTracking
-            .Where(m => m.ReceiverId == query.UserId)
-            .Where(BuildNotificationTypeExpression((NotificationType)query.NotificationType))
-            .OrderByDescending(m => m.CreateTime)
-            .Count(out var total)
-            .Page(query.Page,query.PageSize);
-        
-        var data = await dbQuery.ToListAsync();
-        return data.ToPagedResult(query.Page, query.PageSize, total);
-    }
-
     /// <summary>
     /// 按通知大类枚举推导出对应详细类型集合的过滤表达式，
     /// 同时可用于查询（Where）与批量更新（ExecuteUpdate）
@@ -84,7 +71,7 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
         };
     }
     
-    public async Task CreateUserActionMessage(MQMessageModel<UserActionMessage> messageModel, UserActionMessageDTO dto,string? sourceId=null)
+    public async Task CreateUserActionMessage(MQMessageModel<UserActionMessage> messageModel, UserActionMessageDTO dto)
     {
         var message = await userActionMessageRepository.NoTracking.FirstOrDefaultAsync(m => 
             m.ReceiverId == dto.ReceiverId && 
@@ -95,12 +82,14 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
             message = dto.ShallowCopy<UserActionMessageDTO,UserActionMessage>();
             message.Content = dto.Content ?? string.Empty;
             message.NotificationDetailType = dto.NotificationDetailType.IntValue();
+            message.SourceId = dto.SourceId;
            
             message.SetActionDesc(dto.ActionDesc ?? string.Empty);
         }
         else
         {
             message!.Content = dto.Content ?? string.Empty;
+            message.SourceId = dto.SourceId;
             message.SetActionDesc(dto.ActionDesc ?? string.Empty);
         }
         messageModel.Body = message;
@@ -111,12 +100,12 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
             notificationDto.SenderId = message.SenderId;
             notificationDto.ReceiverId = message.ReceiverId;
             notificationDto.Type = dto.NotificationType.IntValue();
+            notificationDto.SourceId = dto.SourceId;
             await mqProducer.Produce(MQActions.MessageQueue, config.ClientProvideName,
                 MQActions.MessageCreateUserActionMessage, messageModel);
             var notificationModel = messageModel.ShallowCopy(new MQMessageModel<NotificationDTO>());
             notificationModel.ProduceTime = DateTime.Now;
             notificationModel.Body = notificationDto;
-            notificationDto.SourceId = sourceId;
             await notificationService.MakeNotification(notificationModel);
         }
     }
@@ -132,11 +121,17 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
             {
                 e.CommentMessage,e.Comment,Article = a
             })
+            .Join(userRepository.NoTracking.Where(u=>u.Status == UserStatus.Normal.IntValue()),e=>e.CommentMessage.SenderId,u=>u.Id,(e,u)=>new
+            {
+                e.CommentMessage, e.Article, Sender = u
+            })
             .Select(e=>new 
             {
                 ArticleId = e.Article.Id,
                 ArticleTitle = e.Article.Title,
-                e.CommentMessage
+                e.CommentMessage,
+                SenderName = e.Sender.Nickname,
+                SenderAvatar = e.Sender.Avatar
             })
             .Count(out var total)
             .OrderByDescending(e=>e.CommentMessage.CreateTime)
@@ -147,8 +142,11 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
             .Select(e =>
             {
                 var commentMessageVO = e.CommentMessage.ShallowCopy(new CommentMessageVO());
+                commentMessageVO.CreateTime = e.CommentMessage.CreateTime;
                 commentMessageVO.ArticleId = e.ArticleId;
                 commentMessageVO.ArticleTitle = e.ArticleTitle;
+                commentMessageVO.SenderName = e.SenderName;
+                commentMessageVO.SenderAvatar = e.SenderAvatar;
                 return commentMessageVO;
             })
             .ToPagedResult(query.Page, query.PageSize, total);
@@ -190,5 +188,159 @@ public class MessageService(IRepository<UserActionMessage,long> userActionMessag
             message.IsRead = true;
         }
     }
-    
+
+    public async Task<string> GetCommentSourceId(long messageId)
+    {
+        var message = await userActionMessageRepository.NoTracking.FirstOrDefaultAsync(m => m.Id == messageId);
+        if(message == null || string.IsNullOrEmpty(message.SourceId))
+            throw new ServiceException("消息源丢失!"); 
+        var commentId = int.Parse(message.SourceId);
+       var sourceId = await articleCommentRepository.NoTracking
+           .Where(a => a.Id == commentId)
+           .Select(a => a.ArticleId)
+           .SingleAsync();
+       return sourceId;
+    }
+
+    public async Task<BasePageQueryResult<HeadMessageVO>> GetHeadMessages(HeadMessageQuery query)
+    {
+        var headMessages = await headMessageRepository.NoTracking
+            .Where(hm => hm.ReceiverId == query.UserId)
+            .Join(userRepository.NoTracking.Where(u => u.Status == UserStatus.Normal.IntValue()),
+                hm => hm.SenderId, u => u.Id, (hm, u) => new
+                {
+                    HeadMessage = hm,
+                    SenderName = u.Nickname,
+                    SenderAvatar = u.Avatar
+                })
+            .WhereIf(!string.IsNullOrEmpty(query.Search), e => e.HeadMessage.Content.Contains(query.Search)
+            ||e.SenderName.Contains(query.Search))
+            .Count(out var total)
+            .OrderByDescending(e => e.HeadMessage.LastUpdateTime)
+            .Page(query.Page, query.PageSize)
+            .ToListAsync();
+
+        return headMessages
+            .Select(e =>
+            {
+                var headMessageVO = e.HeadMessage.ShallowCopy(new HeadMessageVO());
+                headMessageVO.CreateTime = e.HeadMessage.CreateTime;
+                headMessageVO.SenderName = e.SenderName;
+                headMessageVO.SenderAvatar = e.SenderAvatar;
+                return headMessageVO;
+            })
+            .ToPagedResult(query.Page, query.PageSize, total);
+    }
+
+    public async Task<BasePageQueryResult<UserActionMessageVO>> GetUserActionMessages(UserActionMessageQuery query)
+    {
+        var data = await userActionMessageRepository.NoTracking
+            .Where(m => m.ReceiverId == query.UserId)
+            .Where(BuildNotificationTypeExpression((NotificationType)query.NotificationType))
+            .Join(userRepository.NoTracking.Where(e=>e.Status == UserStatus.Normal.IntValue()), m => m.SenderId, u => u.Id, (m, u) => new
+            {
+                Message = m,
+                SenderName = u.Nickname,
+                SenderAvatar = u.Avatar
+            })
+            .OrderByDescending(e => e.Message.CreateTime)
+            .Count(out var total)
+            .Page(query.Page,query.PageSize)
+            .ToListAsync();
+        
+        return data
+            .Select(e =>
+            {
+                var messageVO = e.Message.ShallowCopy(new UserActionMessageVO());
+                messageVO.CreateTime = e.Message.CreateTime;
+                messageVO.SenderName = e.SenderName;
+                messageVO.SenderAvatar = e.SenderAvatar;
+                return messageVO;
+            })
+            .ToPagedResult(query.Page, query.PageSize, total);
+    }
+
+    public async Task<BasePageQueryResult<ChatMessageVO>> GetChatMessages(ChatMessageQuery query)
+    {
+        var chatMessages = await chatMessageRepository.NoTracking
+            .Join(userRepository.NoTracking.Where(u => u.Status == UserStatus.Normal.IntValue()),
+                cm => cm.SenderId, u => u.Id, (cm, u) => new
+                {
+                    Message = cm,
+                    SenderName = u.Nickname,
+                    SenderAvatar = u.Avatar
+                })
+            .WhereIf(!string.IsNullOrEmpty(query.Search), e => e.Message.Content.Contains(query.Search) 
+                                                               || e.SenderName.Contains(query.Search))
+            .Where(e => e.Message.HeadMessageId == query.HeadMessageId)
+            .Count(out var total)
+            .OrderByDescending(e => e.Message.CreateTime)
+            .Page(query.Page, query.PageSize)
+            .ToListAsync();
+
+        return chatMessages
+            .Select(e =>
+            {
+                var chatMessageVO = e.Message.ShallowCopy(new ChatMessageVO());
+                chatMessageVO.CreateTime = e.Message.CreateTime;
+                chatMessageVO.SenderName = e.SenderName;
+                chatMessageVO.SenderAvatar = e.SenderAvatar;
+                return chatMessageVO;
+            })
+            .ToPagedResult(query.Page, query.PageSize, total);
+    }
+
+    public async Task SendMessage(ChatMessageDTO dto,MQMessageModel<UserActionMessage> messageModel)
+    {
+        var headMessage = await headMessageRepository.NoTracking.FirstOrDefaultAsync(hm =>
+            hm.SenderId == dto.UserId && hm.ReceiverId == dto.ReceiverId);
+        var isNewHeadMessage = false;
+        if (headMessage == null)
+        {
+            headMessage = new HeadMessage
+            {
+                SenderId = dto.UserId,
+                ReceiverId = dto.ReceiverId,
+                Content = dto.Content,
+                LastUpdateTime = DateTime.Now
+            };
+            await headMessageRepository.AddAsync(headMessage);
+        }
+        else
+        {
+            headMessage.Content = dto.Content;
+            headMessage.LastUpdateTime = DateTime.Now;
+            headMessageRepository.Update(headMessage);
+        }
+
+        var chatMessage = new ChatMessage
+        {
+            SenderId = dto.UserId,
+            ReceiverId = dto.ReceiverId,
+            Content = dto.Content,
+            Type = dto.MessageType.IntValue(),
+            IsSelf = true,
+            HeadMessageId = headMessage.Id
+        };
+        await chatMessageRepository.AddAsync(chatMessage);
+        
+        await CreateUserActionMessage(messageModel, new UserActionMessageDTO
+        {
+            NotificationDetailType = NotificationTypeDetail.Messaging,
+            NotificationType = NotificationType.MessageTrans,
+            SenderId = dto.UserId,
+            ReceiverId = dto.ReceiverId,
+            Content = dto.Content,
+            SourceId = headMessage.Id,
+            ActionDesc = "发送了消息"
+        });
+        var chatMessageModel = messageModel.ShallowCopy(new MQMessageModel<ChatMessageMQModel>());
+        chatMessageModel.Body = new ChatMessageMQModel
+        {
+            HeadMessage = headMessage,
+            ChatMessage = chatMessage
+        };
+        await mqProducer.Produce(MQActions.MessageQueue, config.ClientProvideName,
+            MQActions.SendChatMessage, chatMessageModel);
+    }
 }

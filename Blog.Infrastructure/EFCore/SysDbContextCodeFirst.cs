@@ -569,12 +569,6 @@ public partial class SysDbContext
                 .HasComment("内容");
             configurer.Property(m => m.SenderId)
                 .HasComment("发送者Id");
-            configurer.Property(m => m.SenderName)
-                .HasMaxLength(100)
-                .HasComment("发送者名称");
-            configurer.Property(m => m.SenderAvatar)
-                .HasMaxLength(100)
-                .HasComment("发送者头像");
             configurer.Property(m => m.ReceiverId)
                 .HasComment("接收者Id");
             configurer.Property(m => m.IsRead)
@@ -589,7 +583,11 @@ public partial class SysDbContext
             configurer.Property(m => m.UniqueTypeMessageId)
                 .HasColumnType("bigint")
                 .IsRequired(false)
-                .HasComment("当前类型具有其他信息块：Comment,MessageTrans");
+                .HasComment("当前类型具有其他信息块的关联Id：Comment,MessageTrans");
+            configurer.Property(m => m.SourceId)
+                .IsRequired(false)
+                .HasMaxLength(64)
+                .HasComment("源Id，指向源对象的Id，用于追踪消息来源");
 
             configurer.HasIndex(m => m.SenderId).HasDatabaseName("Index_UserActionMessage_SenderId");
             configurer.HasIndex(m => m.ReceiverId).HasDatabaseName("Index_UserActionMessage_ReceiverId");
@@ -621,12 +619,6 @@ public partial class SysDbContext
             configurer.Property(cm => cm.SenderId)
                 .HasColumnType("bigint")
                 .HasComment("发送者Id");
-            configurer.Property(cm => cm.SenderName)
-                .HasMaxLength(100)
-                .HasComment("发送者名称");
-            configurer.Property(cm => cm.SenderAvatar)
-                .HasMaxLength(100)
-                .HasComment("发送者头像");
             configurer.Property(cm => cm.ReceiverId)
                 .HasColumnType("bigint")
                 .HasComment("接收者Id");
@@ -643,5 +635,106 @@ public partial class SysDbContext
         });
 
         #endregion
+
+        #region 头部消息表迁移
+
+        builder.Entity<HeadMessage>(configurer =>
+        {
+            configurer.ToTable(nameof(HeadMessage), t => t.HasComment("头部消息"));
+
+            configurer.HasKey(hm => hm.Id);
+
+            configurer.Property(hm => hm.Id)
+                .HasMaxLength(64)
+                .HasComment("头部消息Id");
+            configurer.Property(hm => hm.SenderId)
+                .HasColumnType("int")
+                .HasComment("发送方Id");
+            configurer.Property(hm => hm.ReceiverId)
+                .HasColumnType("int")
+                .HasComment("接收方Id");
+            configurer.Property(hm => hm.Content)
+                .HasMaxLength(2000)
+                .IsRequired()
+                .HasComment("内容");
+            configurer.Property(hm => hm.IsRead)
+                .IsRequired()
+                .HasColumnType("tinyint(1)")
+                .HasComment("是否已读");
+            configurer.Property(hm => hm.CreateTime)
+                .HasColumnType("datetime")
+                .HasComment("创建时间");
+            configurer.Property(hm => hm.LastUpdateTime)
+                .HasColumnType("datetime")
+                .HasComment("更新时间");
+
+            configurer.HasIndex(hm => hm.SenderId)
+                .HasDatabaseName("Index_HeadMessage_SenderId");
+            configurer.HasIndex(hm => hm.ReceiverId)
+                .HasDatabaseName("Index_HeadMessage_ReceiverId");
+            configurer.HasIndex(hm => hm.LastUpdateTime)
+                .HasDatabaseName("Index_HeadMessage_LastUpdateTime");
+        });
+
+        #endregion
+
+        #region 聊天消息表迁移
+
+        builder.Entity<ChatMessage>(configurer =>
+        {
+            configurer.ToTable(nameof(ChatMessage), t => t.HasComment("聊天消息"));
+
+            configurer.HasKey(cm => cm.Id);
+
+            configurer.Property(cm => cm.Id)
+                .HasColumnType("bigint")
+                .HasComment("聊天消息Id");
+            configurer.Property(cm => cm.SenderId)
+                .HasColumnType("int")
+                .HasComment("发送者Id");
+            configurer.Property(cm => cm.ReceiverId)
+                .HasColumnType("int")
+                .HasComment("接收者Id");
+            configurer.Property(cm => cm.Content)
+                .HasMaxLength(2000)
+                .IsRequired()
+                .HasComment("消息内容");
+            configurer.Property(cm => cm.IsRead)
+                .IsRequired()
+                .HasColumnType("tinyint(1)")
+                .HasComment("是否已读");
+            configurer.Property(cm => cm.CreateTime)
+                .HasColumnType("datetime")
+                .HasComment("创建时间");
+            configurer.Property(cm => cm.Type)
+                .HasColumnType("int")
+                .HasComment("消息类型");
+            configurer.Property(cm => cm.FileName)
+                .HasMaxLength(255)
+                .IsRequired(false)
+                .HasComment("文件名");
+            configurer.Property(cm => cm.FileSize)
+                .HasColumnType("bigint")
+                .IsRequired(false)
+                .HasComment("文件大小");
+            configurer.Property(cm => cm.IsSelf)
+                .IsRequired()
+                .HasColumnType("tinyint(1)")
+                .HasComment("是否由自己发起");
+            configurer.Property(cm => cm.HeadMessageId)
+                .HasMaxLength(64)
+                .IsRequired()
+                .HasComment("头部消息Id");
+
+            configurer.HasIndex(cm => cm.SenderId)
+                .HasDatabaseName("Index_ChatMessage_SenderId");
+            configurer.HasIndex(cm => cm.ReceiverId)
+                .HasDatabaseName("Index_ChatMessage_ReceiverId");
+            configurer.HasIndex(cm => cm.CreateTime)
+                .HasDatabaseName("Index_ChatMessage_CreateTime");
+        });
+
+        #endregion
     }
 }
+

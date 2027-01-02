@@ -54,8 +54,6 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         message.IsRead = false;
         message.CommentId = comment.Id;
         message.SenderId = comment.UserId;
-        message.SenderName = user.Nickname;
-        message.SenderAvatar = user.Avatar;
         message.ReceiverId = receiveId;
         message.Content = comment.Content;
         message.ReferenceContent = commentDto.ReferenceCommentContent;
@@ -76,8 +74,8 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
                 : NotificationTypeDetail.ArticleComment;
             var actionDesc = typeDetail switch
             {
-                NotificationTypeDetail.CommentResponse => $"{user.Nickname}回复了你的评论",
-                NotificationTypeDetail.ArticleComment => $"{user.Nickname}评论你的文章：{article.Title}",
+                NotificationTypeDetail.CommentResponse => $"回复了你的评论:{comment.Content}",
+                NotificationTypeDetail.ArticleComment => $"评论你的文章：{article.Title}",
                 _ => string.Empty
             };
             await messageService.CreateUserActionMessage(messageModel, new UserActionMessageDTO
@@ -86,12 +84,11 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
                 NotificationType = NotificationType.Comment,
                 SenderId = comment.UserId,
                 ReceiverId = receiveId,
-                SenderName = user.Nickname,
-                SenderAvatar = user.Avatar,
                 Content = comment.Content,
                 ActionDesc = actionDesc,
-                UniqueTypeMessageId = commentMessageModel.Body.Id
-            }, comment.CommentToId?.ToString() ?? article.Id);
+                UniqueTypeMessageId = commentMessageModel.Body.Id,
+                SourceId = comment.CommentToId?.ToString() ?? article.Id
+            });
         }
         return comment.Id;
     }
@@ -159,8 +156,8 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
         if(dto.UserId != comment.UserId)
         {
             var actionDesc = dto.Type == LikeOrDislikeEnum.Like
-                ? $"{user.Nickname}点赞了你的评论:{comment.Content}"
-                : $"{user.Nickname}不喜欢你的评论";
+                ? $"点赞了你的评论:{comment.Content}"
+                : $"不喜欢你的评论:{comment.Content}";
             await messageService.CreateUserActionMessage(model, new UserActionMessageDTO
             {
                 NotificationDetailType = dto.Type == LikeOrDislikeEnum.Like
@@ -168,12 +165,11 @@ public class ArticleCommentService(IRepository<ArticleComment,long> articleComme
                     : NotificationTypeDetail.CommentDislike,
                 NotificationType = NotificationType.GetLikeOrDislike,
                 SenderId = user.Id,
-                SenderAvatar = user.Avatar,
-                SenderName = user.Nickname,
                 ReceiverId = comment.UserId,
                 Content = comment.Content,
-                ActionDesc = actionDesc
-            }, comment.Id.ToString());
+                ActionDesc = actionDesc,
+                SourceId = comment.Id.ToString()
+            });
         }
     }
 

@@ -483,7 +483,7 @@ public class ArticleService(
         {
             var user = await userRepository.NoTracking.FirstOrDefaultAsync(u=>u.Id == userId && u.Status == UserStatus.Normal.IntValue());
             if (user == null)
-                throw new ServiceException("用户不存在", 404);
+                throw new ServiceException("用户不存在！",HttpStatusCode.NotFound.IntValue());
             var actionDesc = type == LikeOrDislikeEnum.Like ? $"{user.Nickname}赞了你的文章：{article.Title}"
                     : $"{user.Nickname}对你的文章：{article.Title}表示不喜欢";
             await messageService.CreateUserActionMessage(messageModel, new UserActionMessageDTO
@@ -495,9 +495,8 @@ public class ArticleService(
                 SenderId = userId,
                 ReceiverId = article.AuthorId,
                 ActionDesc = actionDesc,
-                SenderAvatar = user.Avatar,
-                SenderName = user.Nickname
-            },articleId);
+                SourceId = articleId
+            });
             // 通知落库后的实时推送由独立部署的 MQ 消费端回调内部接口完成，此处不再延迟等待推送
         }
         articleOptions.UpdateTime = DateTime.Now;
@@ -562,11 +561,10 @@ public class ArticleService(
                     NotificationDetailType = toCollect ? NotificationTypeDetail.UnCollect : NotificationTypeDetail.Collect ,
                     NotificationType = NotificationType.ArticleCollected,
                     SenderId = userId,
-                    SenderName = user.Nickname,
-                    SenderAvatar = user.Avatar,
                     ReceiverId = article.AuthorId,
-                    ActionDesc = $"{user.Nickname}收藏了你的文章：{article.Title}"
-                },articleId);
+                    ActionDesc = $"{user.Nickname}收藏了你的文章：{article.Title}",
+                    SourceId = articleId
+                });
         }
 
         if (!optionsInit)
@@ -799,7 +797,7 @@ public class ArticleService(
             path = path[..endIndex];
         path = path.Replace('\\', '/');
 
-        // 仅匹配形如 {RequestPath}/Source/{userId}/{fileName} 的站内资源地址
+        // 仅匹配形如 {RequestPath}/Source/{userId}/{fileName} 的站内资源��址
         var sourcePrefix = $"{requestPath.TrimEnd('/')}/Source/{userId}/";
         if (!path.StartsWith(sourcePrefix, StringComparison.OrdinalIgnoreCase))
             return null;
@@ -811,3 +809,10 @@ public class ArticleService(
         return articleSourceHandler.SourceExists(fileName, userId) ? fileName : null;
     }
 }
+
+
+
+
+
+
+
