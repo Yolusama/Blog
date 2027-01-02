@@ -40,44 +40,55 @@
                             </el-avatar>
                             <div class="message-body">
                                 <div class="message-meta"
-                                    :class="{ 'has-article': isCommentMessage(item) && item.articleTitle }">
+                                    :class="{ 'has-article': Boolean(item.articleTitle) }">
                                     <div class="message-meta-main">
-                                        <span class="message-sender" :title="item.senderName || '系统通知'">
-                                            {{ item.senderName || '系统通知' }}
-                                        </span>
-                                        <template v-if="isCommentMessage(item)">
-                                            <span class="message-action is-comment"
-                                                :class="{ 'is-emphasis': Boolean(item.referenceContent) }">
-                                                {{ commentActionOf(item) }}
+                                        <el-tooltip :content="item.senderName || '系统通知'" placement="top"
+                                            :show-after="200">
+                                            <span class="message-sender">
+                                                {{ item.senderName || '系统通知' }}
                                             </span>
-                                        </template>
-                                        <span v-else class="message-action">{{ typeLabelOf(item) }}</span>
+                                        </el-tooltip>
+                                        <span class="message-action"
+                                            :class="{
+                                                'is-comment': isCommentMessage(item),
+                                                'is-emphasis': isCommentMessage(item) && Boolean(item.referenceContent)
+                                            }">
+                                            {{ actionTextOf(item) }}
+                                        </span>
                                     </div>
-                                    <template v-if="isCommentMessage(item) && item.articleTitle">
-                                        <router-link v-if="item.articleId"
-                                            class="message-article-link"
-                                            :to="`/article/detail/${item.articleId}`" :title="item.articleTitle"
-                                            @click.stop="markItemRead(item)">
-                                            {{ item.articleTitle }}
-                                        </router-link>
+                                    <template v-if="item.articleTitle">
+                                        <el-tooltip v-if="item.articleId" :content="item.articleTitle"
+                                            placement="top" :show-after="200">
+                                            <router-link class="message-article-link"
+                                                :to="`/article/detail/${item.articleId}`"
+                                                @click.stop="markItemRead(item)">
+                                                {{ item.articleTitle }}
+                                            </router-link>
+                                        </el-tooltip>
                                         <span v-else class="message-article-link is-plain">
                                             {{ item.articleTitle }}
                                         </span>
                                     </template>
                                 </div>
-                                <div class="message-content-row"
+                                <div v-if="showContent(item)" class="message-content-row"
                                     :class="{ 'has-reference': Boolean(item.referenceContent) }">
-                                    <p class="message-content" :title="item.content || item.title">
-                                        {{ item.content || item.title || '暂无内容' }}
-                                    </p>
-                                    <span v-if="item.referenceContent" class="message-reference"
-                                        :title="item.referenceContent">
-                                        {{ item.referenceContent }}
-                                    </span>
+                                    <el-tooltip :content="item.content || item.title || '暂无内容'"
+                                        placement="top" :show-after="200">
+                                        <p class="message-content">
+                                            {{ item.content || item.title || '暂无内容' }}
+                                        </p>
+                                    </el-tooltip>
+                                    <el-tooltip v-if="item.referenceContent" :content="item.referenceContent"
+                                        placement="top" :show-after="200">
+                                        <span class="message-reference">
+                                            {{ item.referenceContent }}
+                                        </span>
+                                    </el-tooltip>
                                 </div>
                                 <div class="message-actions">
                                     <span class="message-time">{{ formatDateTime(item.createTime) }}</span>
-                                    <button v-if="item.articleId" class="message-action-btn" type="button"
+                                    <button v-if="isCommentMessage(item) && item.articleId"
+                                        class="message-action-btn" type="button"
                                         title="回复" @click.stop="replyMessage(item)">
                                         <el-icon><ChatRound /></el-icon>
                                         回复
@@ -276,6 +287,22 @@ function resolveMessageType(item: MessageItem): MessageType | undefined {
             return matched[1];
         }
     }
+    const detailType = resolveDetailType(item);
+    return detailType !== undefined ? detailTypeToMessageType[detailType] : undefined;
+}
+
+function resolveDetailType(item: MessageItem): number | undefined {
+    const record = item as unknown as Record<string, unknown>;
+    const candidates = [item.notificationDetailType, record.detailType];
+    for (const raw of candidates) {
+        if (raw == null) {
+            continue;
+        }
+        const numeric = Number(raw);
+        if (Number.isFinite(numeric) && numeric > 0) {
+            return numeric;
+        }
+    }
     return undefined;
 }
 
@@ -284,11 +311,67 @@ function isCommentMessage(item: MessageItem) {
     if (type !== undefined) {
         return type === MessageType.Comment;
     }
-    return Boolean(item.referenceContent || item.articleTitle || item.articleId);
+    const detailType = resolveDetailType(item);
+    if (detailType !== undefined) {
+        return detailType === 1 || detailType === 2;
+    }
+    if (activeType.value === MessageType.Comment) {
+        return true;
+    }
+    return Boolean(item.referenceContent);
 }
 
 function commentActionOf(item: MessageItem) {
     return item.referenceContent ? '回复了你的评论' : '评论了你的文章';
+}
+
+const detailTypeToMessageType: Record<number, MessageType> = {
+    1: MessageType.Comment,
+    2: MessageType.Comment,
+    3: MessageType.GetLikeOrDislike,
+    4: MessageType.GetLikeOrDislike,
+    5: MessageType.GetFollowedOrNot,
+    6: MessageType.GetFollowedOrNot,
+    7: MessageType.ArticleCollected,
+    8: MessageType.ArticleCollected,
+    9: MessageType.System,
+    10: MessageType.At,
+    11: MessageType.GetFollowedOrNot,
+    12: MessageType.GetLikeOrDislike,
+    13: MessageType.GetLikeOrDislike,
+    14: MessageType.MessageTrans
+};
+
+const detailTypeActions: Record<number, string> = {
+    3: '赞了你的文章',
+    4: '踩了你的文章',
+    5: '关注了你',
+    6: '取消关注了你',
+    7: '收藏了你的文章',
+    8: '取消收藏了你的文章',
+    10: '@了你',
+    11: '取消关注了你',
+    12: '赞了你的评论',
+    13: '踩了你的评论'
+};
+
+function nonCommentActionOf(item: MessageItem) {
+    if (item.actionDesc) {
+        return item.actionDesc;
+    }
+    const detailType = resolveDetailType(item);
+    return detailType !== undefined ? detailTypeActions[detailType] : undefined;
+}
+
+function actionTextOf(item: MessageItem) {
+    if (isCommentMessage(item)) {
+        return commentActionOf(item);
+    }
+    return nonCommentActionOf(item) ?? typeLabelOf(item);
+}
+
+function showContent(item: MessageItem) {
+    return isCommentMessage(item) || !nonCommentActionOf(item);
 }
 
 function replyMessage(item: MessageItem) {
@@ -603,6 +686,7 @@ function formatDateTime(value?: string) {
     overflow: hidden;
     color: #4e5969;
     font-size: 13px;
+    font-weight: 600;
     text-align: center;
     text-decoration: none;
     text-overflow: ellipsis;

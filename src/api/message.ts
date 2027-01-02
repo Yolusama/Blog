@@ -25,6 +25,8 @@ export const MessageTypeLabels: Record<MessageType, string> = {
 export interface MessageItem {
     messageId: number;
     type?: MessageType | string | number;
+    notificationDetailType?: number;
+    actionDesc?: string;
     title?: string;
     content?: string;
     senderId?: number;
